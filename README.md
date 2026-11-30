@@ -1,1 +1,201 @@
-# OfficeManager
+# Office Manager per NinjaOne RMM
+
+Un unico script PowerShell per gestire **Microsoft Office Click-to-Run** sugli endpoint Windows tramite **NinjaOne RMM**: audit di hardware e licenze, rimozione della product key, disinstallazione, installazione e migrazione (es. Office 2019 → Office 2024).
+
+Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microsoft 365 Apps**, non solo con Office 2019 Home & Business.
+
+> ⚖️ **Solo licenze legittime.** Lo script installa Office con l'Office Deployment Tool ufficiale Microsoft, legge e rimuove chiavi già presenti e, se gliene fornisci una, usa una product key regolare. **Non contiene né supporta attivatori, KMS non autorizzati o altri strumenti per aggirare le licenze.** Per usare Office serve sempre una licenza valida.
+
+---
+
+## Sommario
+
+- [Funzionalità](#funzionalità)
+- [Requisiti](#requisiti)
+- [Configurazione in NinjaOne](#configurazione-in-ninjaone)
+- [Azioni](#azioni)
+- [Product ID e canali](#product-id-e-canali)
+- [Uso da riga di comando](#uso-da-riga-di-comando)
+- [Codici di uscita](#codici-di-uscita)
+- [Log](#log)
+- [Sicurezza](#sicurezza)
+- [Limiti noti](#limiti-noti)
+- [Fonti](#fonti)
+
+---
+
+## Funzionalità
+
+| | |
+|---|---|
+| 🔍 **Audit** | Identikit del PC (produttore, modello, seriale BIOS, MAC/IP, utente connesso), prodotti Office Click-to-Run e MSI, licenze Office con **ultimi 5 caratteri della chiave** e stato di attivazione |
+| 🔑 **Rimozione chiave** | Rimuove una chiave specifica (ultimi 5 caratteri) o **TUTTE**, poi verifica che sia sparita davvero |
+| 🧹 **Disinstallazione** | Rimuove tutti i prodotti Click-to-Run tramite ODT, segnala eventuali Office MSI rimasti |
+| 📦 **Installazione** | Qualsiasi Product ID supportato da ODT, lingua, architettura, app escluse, product key opzionale |
+| 🔁 **Migrazione** | Rimozione chiave → disinstallazione → installazione, in un'unica esecuzione |
+| 🧪 **Simulazione** | Mostra cosa farebbe (incluso l'XML di ODT) senza modificare nulla |
+| 🏷️ **Custom Field** | Scrive il riepilogo delle licenze in un campo personalizzato NinjaOne |
+
+Accorgimenti per l'uso in produzione:
+
+- **Nessuna dipendenza da VBScript**: le licenze si leggono via CIM (`SoftwareLicensingProduct`). `ospp.vbs` serve solo da ripiego, perché Microsoft sta deprecando VBScript.
+- **ODT verificato**: l'Office Deployment Tool si scarica da più fonti Microsoft, con controllo della **firma Authenticode "Microsoft Corporation"** e una cache locale di riserva.
+- **Idempotente**: se il prodotto è già installato o la chiave è già assente, lo script non fa nulla.
+- **Sicuro per l'utente**: se Word, Excel e simili sono aperti si ferma, a meno che tu non autorizzi esplicitamente la chiusura forzata.
+- **Mai riavvii automatici**: se serve un riavvio, lo script lo segnala con il codice `3010`.
+- **Robusto**: rilancio automatico a 64 bit, mutex contro le esecuzioni parallele, TLS 1.2 forzato, controllo dello spazio su disco.
+
+## Requisiti
+
+- Windows 10/11 o Windows Server 2016 e successivi
+- Windows PowerShell 5.1 (quello predefinito di NinjaOne)
+- Esecuzione come **SYSTEM** o amministratore
+- Per Installa, Disinstalla e Migra: accesso HTTPS a `www.microsoft.com`, `download.microsoft.com`, `officecdn.microsoft.com` e alla CDN di Office
+
+## Configurazione in NinjaOne
+
+1. **Administration → Library → Automation → Add → New Script**
+2. Language **PowerShell**, Operating System **Windows**, Architecture **All**, Run As **System**
+3. Incolla il contenuto di [`Office-Manager.ps1`](Office-Manager.ps1)
+4. Aggiungi le **Script Variables** qui sotto. NinjaOne le passa come variabili d'ambiente: il nome della variabile d'ambiente si ottiene dal nome visualizzato in *camelCase* (es. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). Se usi nomi diversi, controlla che la variabile d'ambiente risultante coincida con quella in tabella.
+5. Imposta un **timeout** adeguato: l'installazione scarica diversi GB (consigliati almeno 60 minuti per Installa e Migra).
+
+| Nome variabile (display) | Variabile d'ambiente | Tipo | Valori / predefinito |
+|---|---|---|---|
+| Azione | `azione` | Dropdown, **obbligatoria** | `Audit`, `RimuoviChiave`, `Disinstalla`, `Installa`, `Migra` |
+| Ultime Cinque Cifre | `ultimeCinqueCifre` | String | 5 caratteri, oppure `TUTTE` |
+| Prodotto Office | `prodottoOffice` | Dropdown o String | predefinito `HomeBusiness2024Retail` |
+| Canale Aggiornamento | `canaleAggiornamento` | Dropdown | vuoto = automatico |
+| Lingua | `lingua` | String | predefinito `it-it` (anche `MatchOS`) |
+| Architettura | `architettura` | Dropdown | `64` (predefinito) o `32` |
+| App Escluse | `appEscluse` | String | predefinito `OneDrive,Lync` |
+| Chiave Prodotto | `chiaveProdotto` | String | opzionale, `XXXXX-XXXXX-XXXXX-XXXXX-XXXXX` |
+| Chiudi App Office | `chiudiAppOffice` | Checkbox | chiude Word/Excel aperti (⚠️ possibile perdita di dati) |
+| Rimuovi MSI | `rimuoviMsi` | Checkbox | rimuove le vecchie versioni MSI durante l'installazione |
+| Campo Personalizzato | `campoPersonalizzato` | String | nome di un Custom Field di tipo testo |
+| Url Odt | `urlOdt` | String | link ODT alternativo, solo domini Microsoft |
+| Simulazione | `simulazione` | Checkbox | nessuna modifica, solo anteprima |
+
+> NinjaOne non accetta alcuni caratteri speciali nelle variabili di testo (tra cui `| & ; $ > < \` ! \`): nessuno dei valori sopra li richiede.
+
+**Consiglio:** crea più voci in libreria che puntano allo stesso script con preset diversi (es. "Office – Audit", "Office – Migra a 2024 H&B"), così i tecnici scelgono soltanto il dispositivo.
+
+## Azioni
+
+### Audit
+Non modifica nulla. Ideale come attività pianificata insieme a `campoPersonalizzato`, per avere in NinjaOne l'inventario delle chiavi Office di ogni PC, ad esempio:
+`Office 19 - 7KXYZ - Attivato - 2026-11-30 14:30`
+
+### RimuoviChiave
+Richiede `ultimeCinqueCifre`. Lo script:
+- non fa nulla se sul PC non c'è alcuna chiave Office (esito `0`);
+- si ferma con codice `10` ed elenca le chiavi presenti se quella indicata non esiste (così un errore di battitura non passa per un successo);
+- con `TUTTE` rimuove ogni chiave Office.
+
+> La rimozione locale **non avvisa Microsoft**. Per le licenze retail associate a un account Microsoft, il trasferimento su un altro PC segue le regole di attivazione di Microsoft.
+
+### Disinstalla
+ODT con `<Remove All="TRUE" />`. Rimuove **solo Office Click-to-Run**: le installazioni MSI (Office 2016 e precedenti da DVD o volume) vengono segnalate, non rimosse.
+
+### Installa
+Genera la configurazione ODT, la convalida e la esegue. Se il prodotto è già presente, non fa nulla. Se trova un'architettura diversa già installata, abilita `MigrateArch`. Senza product key, l'utente attiva al primo avvio con l'account Microsoft associato alla licenza.
+
+### Migra
+`RimuoviChiave` (se `ultimeCinqueCifre` è valorizzata) → `Disinstalla` → `Installa`. Se la disinstallazione richiede un riavvio, si ferma con `3010`: dopo il riavvio basta lanciare `Installa`.
+
+## Product ID e canali
+
+Il canale si sceglie automaticamente in base al prodotto:
+
+| Product ID (esempi) | Canale automatico |
+|---|---|
+| `HomeBusiness2024Retail` | `Current` |
+| `HomeBusiness2021Retail`, `HomeBusiness2019Retail` | `Current` |
+| `O365BusinessRetail`, `O365ProPlusRetail` (Microsoft 365) | `Current` (modificabile, es. `MonthlyEnterprise`) |
+| `ProPlus2024Volume`, `Standard2024Volume` | `PerpetualVL2024` |
+| `ProPlus2021Volume`, `Standard2021Volume` | `PerpetualVL2021` |
+| `ProPlus2019Volume`, `Standard2019Volume` | `PerpetualVL2019` |
+
+L'elenco completo dei Product ID è nella [documentazione Microsoft](https://learn.microsoft.com/en-us/office365/troubleshoot/installation/product-ids-supported-office-deployment-click-to-run). Un Product ID sbagliato impedisce l'attivazione.
+
+> ⚠️ **Ciclo di vita:** Office 2019 è fuori supporto dal **14/10/2025** e Office 2021 dal **13/10/2026**. Non ricevono più aggiornamenti di sicurezza: lo script lo segnala, e per le nuove installazioni conviene usare Office 2024 o Microsoft 365.
+
+## Uso da riga di comando
+
+Lo script funziona anche fuori da NinjaOne, da un prompt PowerShell con privilegi di amministratore:
+
+```powershell
+.\Office-Manager.ps1 -Azione Audit
+```
+
+```powershell
+.\Office-Manager.ps1 -Azione RimuoviChiave -UltimeCinqueCifre 7KXYZ -Simulazione
+```
+
+```powershell
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice ProPlus2024Volume -Lingua it-it -AppEscluse "Lync,Groove"
+```
+
+```powershell
+.\Office-Manager.ps1 -Azione Migra -UltimeCinqueCifre TUTTE -ProdottoOffice HomeBusiness2024Retail -ChiudiAppOffice
+```
+
+I parametri da riga di comando hanno la precedenza sulle variabili d'ambiente.
+
+## Codici di uscita
+
+| Codice | Significato |
+|---|---|
+| `0` | Completato |
+| `1` | Errore non gestito |
+| `2` | Privilegi amministrativi mancanti |
+| `3` | Parametri non validi |
+| `4` | Office Deployment Tool non ottenibile o non firmato |
+| `5` | ODT terminato con errore |
+| `6` | Verifica post-operazione fallita |
+| `7` | Un'altra esecuzione è già in corso |
+| `8` | App Office aperte e chiusura forzata non autorizzata |
+| `9` | Spazio su disco insufficiente (< 6 GB) |
+| `10` | Chiave indicata non trovata |
+| `11` | Rimozione della chiave fallita |
+| `3010` | Completato, riavvio necessario |
+
+In NinjaOne puoi usare questi codici nelle condizioni e negli automatismi, ad esempio un'attività di riavvio pianificata se il codice è `3010`.
+
+## Log
+
+- Script: `C:\ProgramData\OfficeManager\Logs\Office-Manager_AAAAMMGG_HHMMSS.log` (vengono conservati gli ultimi 30)
+- ODT: `C:\ProgramData\OfficeManager\Logs\ODT_AAAAMMGG_HHMMSS\`
+- Cache ODT: `C:\ProgramData\OfficeManager\ODT\setup.exe`
+
+L'output compare anche nel registro attività di NinjaOne.
+
+## Sicurezza
+
+- La **product key** non viene mai scritta per intero nei log (`XXXXX-XXXXX-XXXXX-XXXXX-ABCDE`), e il file XML che la contiene viene cancellato subito dopo l'installazione, anche in caso di errore.
+- ⚠️ Le Script Variables di NinjaOne possono restare visibili nello storico delle attività. Per le chiavi Volume/MAK valuta di gestirle tramite i flussi di licensing aziendali invece che con le variabili.
+- `urlOdt` accetta solo `download.microsoft.com` e `officecdn.microsoft.com`, e ogni eseguibile scaricato deve avere una firma Microsoft valida, altrimenti viene scartato.
+
+## Limiti noti
+
+- **Microsoft 365 con licenza utente o dispositivo** (licensing "vNext") non usa product key: in Audit non compare tra le licenze. Per questi casi Microsoft indica lo script `vnextdiag.ps1`.
+- La disinstallazione **non rimuove Office MSI**: usa `rimuoviMsi` durante un'installazione o l'apposito strumento Microsoft.
+- Lo scraping della pagina del Download Center può smettere di funzionare se Microsoft cambia la pagina: in quel caso lo script passa automaticamente alle fonti successive e alla cache. Se necessario, valorizza `urlOdt`.
+- I nomi delle variabili d'ambiente generati da NinjaOne vanno verificati alla prima configurazione: un test con `Azione = Audit` e `Simulazione` attiva basta per controllare.
+
+## Fonti
+
+- [Product ID supportati da ODT](https://learn.microsoft.com/en-us/office365/troubleshoot/installation/product-ids-supported-office-deployment-click-to-run)
+- [Opzioni di configurazione ODT](https://learn.microsoft.com/deployoffice/office-deployment-tool-configuration-options)
+- [Panoramica Office Deployment Tool](https://learn.microsoft.com/deployoffice/overview-office-deployment-tool) · [Download ODT](https://www.microsoft.com/download/details.aspx?id=49117) · [Cronologia versioni ODT](https://learn.microsoft.com/officeupdates/odt-release-history)
+- [Rimuovere Office MSI con RemoveMSI](https://learn.microsoft.com/deployoffice/upgrade-from-msi-version)
+- [Office LTSC 2024 – deploy e canale PerpetualVL2024](https://learn.microsoft.com/office/ltsc/2024/deploy)
+- [Classe WMI SoftwareLicensingProduct](https://msdn.microsoft.com/en-us/library/cc534596(v=vs.85)) · [UninstallProductKey](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/sppwmi/uninstallproductkey-softwarelicensingproduct)
+- [Stato licenze Microsoft 365 (vnextdiag)](https://learn.microsoft.com/deployoffice/licensing-activation/vnextdiag)
+- [Deprecazione VBScript](https://techcommunity.microsoft.com/blog/Windows-ITPro-blog/vbscript-deprecation-timelines-and-next-steps/4148301)
+- [Fine supporto Office 2021](https://learn.microsoft.com/en-us/lifecycle/announcements/office-ltsc-2021-end-of-support) · [Risorse fine supporto Office](https://learn.microsoft.com/en-us/deployoffice/endofsupport/resources)
+- NinjaOne: [Variabili negli script](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/using-variables-automation-scripts/) · [Tipi di variabili](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/automation-script-variable-types/) · [Ninja-Property-Set](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/command-line-interface-cli/powershell-ninja-property-set/)
+
+## Licenza
+
+[MIT](LICENSE)
