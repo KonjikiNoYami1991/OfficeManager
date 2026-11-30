@@ -20,6 +20,7 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 - [Uso da riga di comando](#uso-da-riga-di-comando)
 - [Codici di uscita](#codici-di-uscita)
 - [Log](#log)
+- [Protezione delle licenze](#protezione-delle-licenze)
 - [Sicurezza](#sicurezza)
 - [Limiti noti](#limiti-noti)
 - [Esempi](#esempi)
@@ -101,7 +102,7 @@ Richiede `ultimeCinqueCifre`. Lo script:
 ODT con `<Remove All="TRUE" />`. Rimuove **solo Office Click-to-Run**: le installazioni MSI (Office 2016 e precedenti da DVD o volume) vengono segnalate, non rimosse.
 
 ### Installa
-Genera la configurazione ODT, la convalida e la esegue. Se il prodotto è già presente, non fa nulla. Se trova un'architettura diversa già installata, abilita `MigrateArch`. Senza product key, l'utente attiva al primo avvio con l'account Microsoft associato alla licenza.
+Genera la configurazione ODT, la convalida e la esegue. Se il prodotto è già presente, non fa nulla. Se sul PC c'è già Office, installa solo se la combinazione è coerente (vedi [Protezione delle licenze](#protezione-delle-licenze)), altrimenti indica di usare `Migra`. Se `architettura` non è impostata, usa quella già installata. Al termine riporta lo stato della licenza. Senza product key, l'utente attiva al primo avvio con l'account Microsoft associato alla licenza.
 
 ### Migra
 Sostituisce l'Office installato con quello indicato in `prodottoOffice`, in un ordine pensato per **non lasciare mai il PC senza Office** per un problema prevedibile:
@@ -177,6 +178,9 @@ I parametri da riga di comando hanno la precedenza sulle variabili d'ambiente.
 | `9` | Spazio su disco insufficiente (< 6 GB per Installa, < 10 GB per Migra) |
 | `10` | Chiave indicata non trovata |
 | `11` | Rimozione della chiave fallita |
+| `12` | Bloccato per proteggere le licenze (prodotti, versioni o architettura incompatibili) |
+| `13` | PC alimentato a batteria |
+| `14` | Aggiornamento o riparazione di Office già in corso |
 | `3010` | Completato, riavvio necessario |
 
 In NinjaOne puoi usare questi codici nelle condizioni e negli automatismi, ad esempio un'attività di riavvio pianificata se il codice è `3010`.
@@ -187,8 +191,33 @@ In NinjaOne puoi usare questi codici nelle condizioni e negli automatismi, ad es
 - ODT: `C:\ProgramData\OfficeManager\Logs\ODT_AAAAMMGG_HHMMSS\`
 - Cache ODT: `C:\ProgramData\OfficeManager\ODT\setup.exe`
 - Copia locale di Office (solo Migra): `C:\ProgramData\OfficeManager\Source\` (eliminata a installazione riuscita o dopo 7 giorni)
+- Istantanee delle licenze: `C:\ProgramData\OfficeManager\Licenze\Licenze_AAAAMMGG_HHMMSS_<motivo>.json` (ultime 100)
 
 L'output compare anche nel registro attività di NinjaOne.
+
+## Protezione delle licenze
+
+Lo script è pensato per **non invalidare né sprecare licenze**. Prima di ogni operazione che le tocca:
+
+| Situazione | Comportamento |
+|---|---|
+| Sul PC ci sono più prodotti con licenza (es. Office + Visio o Project) | `Migra` si ferma con `12`: li rimuoverebbe tutti, comprese licenze separate |
+| `Installa` di una versione diversa da quella presente (es. 2024 accanto a 2019) | Si ferma con `12`: ODT riconfigurerebbe il prodotto esistente. Usa `Migra` |
+| `Installa` che mescola Retail e Volume | Si ferma con `12` (eccezione: Visio/Project Volume accanto a Microsoft 365) |
+| Architettura richiesta diversa da quella installata | Si ferma con `12`, perché cambiarla reinstallerebbe tutto. Se non indichi l'architettura, usa quella presente |
+| Rimozione di una chiave **MAK** | Avviso: per riattivare servirà la chiave completa e verrà consumata un'altra attivazione |
+| Rimozione di una chiave **Retail** | Avviso: dal PC si leggono solo 5 caratteri, serve la chiave completa o l'account Microsoft |
+| Chiave di un prodotto ancora installato | Avviso: quel prodotto resterà senza licenza |
+| `Migra` con `TUTTE` | Le chiavi da togliere sono fissate all'inizio: quella del nuovo Office non viene mai toccata |
+| `Disinstalla` con Visio/Project presenti | Avviso esplicito prima della rimozione |
+
+Inoltre:
+- **Istantanea JSON** di prodotti e licenze (nome, tipo, ultimi 5 caratteri, stato) prima di ogni rimozione, disinstallazione o migrazione: resta una traccia di cosa c'era.
+- **Audit** mostra il tipo di ogni licenza: Retail, Volume MAK, Volume KMS, Abbonamento, OEM.
+- Dopo l'installazione lo script **riporta lo stato della licenza**: chiave installata e attivata, licenza volume, oppure attivazione a carico dell'utente.
+- Le operazioni lunghe si bloccano se il PC è **a batteria** (`13`) o se è **in corso un aggiornamento di Office** (`14`, dopo 10 minuti di attesa): un'interruzione a metà lascerebbe Office danneggiato.
+
+> Nessuno script può sapere quali licenze possiedi: la scelta del `prodottoOffice` giusto resta tua. Un Product ID diverso dalla licenza acquistata (es. Volume invece di Retail) installa un Office che non si attiverà.
 
 ## Sicurezza
 

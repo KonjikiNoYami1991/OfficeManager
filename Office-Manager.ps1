@@ -60,7 +60,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  2.1.0
+    Versione:  2.2.0
     Data:      2026-11-30
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -78,9 +78,22 @@
        9    Spazio su disco insufficiente
       10    Chiave indicata non trovata (ma altre chiavi Office sono presenti)
       11    Rimozione della chiave fallita
+      12    Operazione bloccata per proteggere le licenze (prodotti/versioni/architettura incompatibili)
+      13    PC alimentato a batteria
+      14    Aggiornamento o riparazione di Office gia' in corso
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      2.2.0 - 2026-11-30
+        Aggiunto:   protezione licenze. Migra si blocca (12) se ci sono piu' prodotti con licenza (es. Visio/Project);
+                    Installa si blocca (12) se il nuovo prodotto e' di versione diversa o mescola Retail e Volume
+                    con quelli installati (eccezione: Visio/Project Volume su Microsoft 365); niente piu' MigrateArch
+                    automatico: senza architettura esplicita si adotta quella installata, se esplicita e diversa ci si ferma.
+                    Istantanea JSON di prodotti e licenze in C:\ProgramData\OfficeManager\Licenze prima di ogni modifica.
+                    Tipo di licenza (Retail, Volume MAK/KMS, Abbonamento, OEM) in Audit e avvisi mirati prima della
+                    rimozione (es. MAK = consumo di un'altra attivazione). Rapporto sulla licenza dopo l'installazione.
+                    Blocco se il PC e' a batteria (13) e attesa/blocco se un aggiornamento di Office e' in corso (14).
+                    Disinstalla avvisa se rimuove anche Visio/Project.
       2.1.0 - 2026-11-30
         Modificato: Migra non lascia piu' il PC senza Office per problemi prevedibili. Nuovo ordine:
                     controlli in sola lettura (chiave presente, spazio >= 10 GB, app chiuse) -> ODT firmato
@@ -139,7 +152,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '2.1.0'
+$ScriptVersion = '2.2.0'
 $ScriptDate    = '2026-11-30'
 
 # ==========================================================================================
@@ -377,6 +390,33 @@ function Convert-LicenseStatus {
     }
 }
 
+function Get-LicenseType {
+    # Dalla descrizione SPP/OSPP (es. "Office 19, RETAIL channel", "Office 21, VOLUME_MAK channel")
+    param([AllowNull()][string]$Description)
+    if (-not $Description) { return 'Sconosciuto' }
+    if ($Description -match 'MAK') { return 'Volume MAK' }
+    if ($Description -match 'KMS') { return 'Volume KMS' }
+    if ($Description -match 'TIMEBASED|SUB') { return 'Abbonamento' }
+    if ($Description -match 'RETAIL') { return 'Retail' }
+    if ($Description -match 'OEM') { return 'OEM' }
+    return 'Altro'
+}
+
+function Get-ProductFamily {
+    # Famiglia di versione di un Product ID ODT: 2019/2021/2024, M365, oppure 2016 (Product ID senza anno)
+    param([string]$Id)
+    if ($Id -match '(2019|2021|2024)') { return $Matches[1] }
+    if ($Id -match '^O365') { return 'M365' }
+    return '2016'
+}
+
+function Get-LicensedProduct {
+    # Prodotti C2R che portano una licenza (esclusi pacchetti lingua e strumenti di correzione)
+    param($C2R)
+    if (-not $C2R) { return , @() }
+    return , @($C2R.Prodotti | Where-Object { $_ -notmatch '^(LanguagePack|ProofingTools)$' })
+}
+
 function Get-OsppPath {
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique
     foreach ($r in $roots) {
@@ -413,6 +453,7 @@ function Get-OfficeLicense {
                 Descrizione = $i.Description
                 Ultime5     = [string]$i.PartialProductKey
                 Stato       = Convert-LicenseStatus $i.LicenseStatus
+                Tipo        = Get-LicenseType $i.Description
                 Cim         = $i
             }
         }
@@ -439,6 +480,7 @@ function Get-OfficeLicense {
                     Descrizione = $cur['Descrizione']
                     Ultime5     = $cur['Ultime5']
                     Stato       = $cur['Stato']
+                    Tipo        = Get-LicenseType $cur['Descrizione']
                     Cim         = $null
                 }
             }
@@ -705,6 +747,99 @@ function Test-OfficeAppsClosed {
 # ==========================================================================================
 # 4. AZIONI
 # ==========================================================================================
+function Save-LicenseSnapshot {
+    # Istantanea JSON di prodotti e licenze prima di ogni modifica: traccia permanente di cosa c'era.
+    param([string]$Reason)
+    try {
+        $dir = Join-Path $BaseDir 'Licenze'
+        $null = New-Item -ItemType Directory -Path $dir -Force
+        $c2r = Get-OfficeC2R
+        # Le funzioni restituiscono l'elenco come oggetto unico: va assegnato prima di usarlo in pipeline
+        $msiList = Get-OfficeMsi
+        $licList = Get-OfficeLicense
+        $snap = [ordered]@{
+            Data          = Get-Date -Format 's'
+            Motivo        = $Reason
+            Computer      = $env:COMPUTERNAME
+            Script        = "$ScriptName $ScriptVersion"
+            ProdottiC2R   = $(if ($c2r) { @($c2r.Prodotti) } else { @() })
+            VersioneC2R   = $(if ($c2r) { $c2r.Versione } else { $null })
+            Piattaforma   = $(if ($c2r) { $c2r.Piattaforma } else { $null })
+            ProdottiMSI   = @($msiList | ForEach-Object { $_.Nome })
+            Licenze       = @($licList | Select-Object Nome, Descrizione, Tipo, Ultime5, Stato, Fonte)
+        }
+        $path = Join-Path $dir "Licenze_$RunStamp`_$Reason.json"
+        $snap | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $path -Encoding UTF8
+        Write-Log "Istantanea licenze salvata: $path"
+        Get-ChildItem -LiteralPath $dir -Filter 'Licenze_*.json' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -Skip 100 | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    catch { Write-Log "Istantanea licenze non salvata (non critico): $($_.Exception.Message)" 'WARN' }
+}
+
+function Assert-OperatingConditions {
+    # Condizioni per operazioni lunghe (disinstallazione/installazione): alimentazione e aggiornamenti Office.
+    try {
+        $bat = @(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop)
+        $onBattery = @($bat | Where-Object { $_.BatteryStatus -eq 1 })
+        if ($onBattery.Count -gt 0) {
+            $charge = ($onBattery | Select-Object -First 1).EstimatedChargeRemaining
+            Stop-Script 13 "PC alimentato a batteria (carica $charge%): collega l'alimentatore e riprova. Un'interruzione a meta' lascerebbe Office danneggiato. Nulla e' stato modificato."
+        }
+    } catch { Write-Log "Stato batteria non leggibile (non critico): $($_.Exception.Message)" 'WARN' }
+
+    $deadline = (Get-Date).AddMinutes(10)
+    $warned = $false
+    while (@(Get-Process -Name 'OfficeC2RClient' -ErrorAction SilentlyContinue).Count -gt 0) {
+        if ((Get-Date) -gt $deadline) {
+            Stop-Script 14 "Un aggiornamento/riparazione di Office e' in corso da oltre 10 minuti. Riprova piu' tardi. Nulla e' stato modificato."
+        }
+        if (-not $warned) { Write-Log "Aggiornamento di Office in corso (OfficeC2RClient): attendo che termini (max 10 minuti)..." 'WARN'; $warned = $true }
+        Start-Sleep -Seconds 30
+    }
+}
+
+function Write-LicenseRemovalWarning {
+    param([object[]]$Targets)
+    $installedList = Get-LicensedProduct (Get-OfficeC2R)
+    $installedFamilies = @($installedList | ForEach-Object { Get-ProductFamily $_ })
+    foreach ($t in $Targets) {
+        switch ($t.Tipo) {
+            'Volume MAK'  { Write-Log "Chiave $($t.Ultime5) e' MAK: per riattivare servira' la chiave completa e verra' consumata un'altra attivazione MAK." 'WARN' }
+            'Volume KMS'  { Write-Log "Chiave $($t.Ultime5) e' una chiave client KMS (pubblica): si reinstalla senza costi." }
+            'Retail'      { Write-Log "Chiave $($t.Ultime5) e' Retail: dal PC si leggono solo gli ultimi 5 caratteri. Assicurati di avere la chiave completa o l'account Microsoft associato." 'WARN' }
+            'Abbonamento' { Write-Log "Chiave $($t.Ultime5) e' in abbonamento: si riattiva con l'accesso dell'utente a Microsoft 365." }
+            default       { Write-Log "Chiave $($t.Ultime5): tipo di licenza '$($t.Tipo)'." 'WARN' }
+        }
+        if ($t.Nome -match 'Office\s?(\d{2})') {
+            $lf = '20' + $Matches[1]
+            $match = @($installedFamilies | Where-Object { $_ -eq $lf -or ($lf -eq '2016' -and $_ -eq 'M365') })
+            if ($match.Count -gt 0) { Write-Log "Il prodotto Office $lf a cui appartiene la chiave $($t.Ultime5) e' ancora installato: restera' senza licenza." 'WARN' }
+        }
+    }
+}
+
+function Write-PostInstallLicense {
+    # Rapporto non bloccante sullo stato della licenza dopo l'installazione
+    Start-Sleep -Seconds 3
+    $lic = Get-OfficeLicense
+    if ($ProductKey) {
+        $k5 = $ProductKey.Substring($ProductKey.Length - 5)
+        $m = @($lic | Where-Object { $_.Ultime5 -ieq $k5 })
+        if ($m.Count -eq 0) { Write-Log "La chiave fornita (...$k5) non risulta installata: verifica che corrisponda al prodotto $Product." 'WARN' }
+        elseif ($m[0].Stato -ne 'Attivato') { Write-Log "Chiave ...$k5 installata, stato: $($m[0].Stato). L'attivazione puo' completarsi al primo avvio o quando il PC e' online." 'WARN' }
+        else { Write-Log "Chiave ...$k5 installata e attivata." 'OK' }
+    }
+    elseif ($Product -match 'Volume$') {
+        $vol = @($lic | Where-Object { $_.Tipo -like 'Volume*' })
+        if ($vol.Count -gt 0) { foreach ($v in $vol) { Write-Log "Licenza volume: $($v.Nome) - ...$($v.Ultime5) - $($v.Stato)" } }
+        else { Write-Log 'Nessuna licenza volume rilevata: attivazione da completare con il metodo previsto dal contratto (KMS aziendale o MAK).' 'WARN' }
+    }
+    else {
+        Write-Log "Licenza: l'utente attivera' $Product al primo avvio con l'account Microsoft associato alla licenza (o inserendo la chiave)."
+    }
+}
+
 function Invoke-Audit {
     Write-Log '--- AUDIT: identikit macchina ---' 'STEP'
     Write-Block (Get-HardwareInfo)
@@ -736,6 +871,7 @@ function Invoke-Audit {
         Write-Log "    Descrizione        : $($l.Descrizione)"
         Write-Log "    Ultimi 5 caratteri : $($l.Ultime5)"
         Write-Log "    Stato              : $($l.Stato)"
+        Write-Log "    Tipo               : $($l.Tipo)"
         Write-Log "    Fonte              : $($l.Fonte)"
         $short = ($l.Nome -split ',')[0].Trim()
         $summary += "$short - $($l.Ultime5) - $($l.Stato)"
@@ -749,6 +885,8 @@ function Invoke-Audit {
 
 function Remove-OfficeKeyTarget {
     param([object[]]$Targets)
+    Write-LicenseRemovalWarning -Targets $Targets
+    if (-not $Simula) { Save-LicenseSnapshot -Reason 'PrimaRimozioneChiave' }
     $ospp = $null
     foreach ($t in $Targets) {
         Write-Log "Rimozione chiave $($t.Ultime5) [$($t.Nome)] tramite $($t.Fonte)..."
@@ -819,9 +957,18 @@ function Invoke-Uninstall {
         if (Test-OfficeBinariesPresent) { Write-Log 'Nessun prodotto C2R registrato ma file di Office ancora presenti: procedo comunque con ODT.' 'WARN' }
         else { Write-Log 'Nessun Office Click-to-Run installato: niente da disinstallare.' 'OK'; return 0 }
     }
-    else { Write-Log "Prodotti da rimuovere: $($c2r.Prodotti -join ', ')" }
+    else {
+        Write-Log "Prodotti da rimuovere: $($c2r.Prodotti -join ', ')"
+        $licensedNow = Get-LicensedProduct $c2r
+        $extra = @($licensedNow | Where-Object { $_ -match '^(Visio|Project)' })
+        if ($extra.Count -gt 0) { Write-Log "ATTENZIONE: verranno rimossi anche $($extra -join ', '), che hanno una licenza separata." 'WARN' }
+    }
 
     if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 'Disinstallazione annullata per non far perdere dati all''utente.' }
+    if (-not $Simula) {
+        Assert-OperatingConditions
+        Save-LicenseSnapshot -Reason 'PrimaDisinstallazione'
+    }
 
     $forceValue = if ($ForzaChiusura) { 'TRUE' } else { 'FALSE' }
     $logPath = [Security.SecurityElement]::Escape($WorkDir)
@@ -881,13 +1028,32 @@ function Invoke-Install {
         Write-Log "$Product risulta gia' installato (versione $($c2r.Versione)): nessuna azione." 'OK'
         return 0
     }
-    $migrateArch = $false
-    if ($c2r -and $c2r.Prodotti.Count -gt 0) {
-        Write-Log "Altri prodotti Click-to-Run gia' presenti: $($c2r.Prodotti -join ', '). ODT li aggiornera' alla stessa versione/canale; per sostituirli usa l'azione Migra." 'WARN'
+    # Protezione licenze: aggiungere un prodotto a un'installazione esistente riconfigura TUTTI i prodotti
+    # (versione, canale, architettura). Si consente solo se la combinazione e' coerente.
+    $existing = Get-LicensedProduct $c2r
+    # In Migra (SkipChecks) i controlli sono gia' stati fatti e il vecchio prodotto e' stato appena rimosso
+    if ($existing.Count -gt 0 -and -not $SkipChecks) {
+        Write-Log "Prodotti Click-to-Run gia' presenti: $($existing -join ', ')." 'WARN'
+        $newFamily = Get-ProductFamily $Product
+        $newKind = if ($Product -match 'Volume$') { 'Volume' } else { 'Retail' }
+        foreach ($e in $existing) {
+            $eFamily = Get-ProductFamily $e
+            $eKind = if ($e -match 'Volume$') { 'Volume' } else { 'Retail' }
+            $visioProjectOnM365 = ($Product -match '^(Visio|Project)' -and $newKind -eq 'Volume' -and $eFamily -eq 'M365')
+            if ($eFamily -ne $newFamily -and -not $visioProjectOnM365) {
+                Stop-Script 12 "$Product (versione $newFamily) non puo' essere installato accanto a $e (versione $eFamily): ODT riconfigurerebbe il prodotto esistente e la sua licenza. Usa l'azione Migra per sostituirlo. Nulla e' stato modificato."
+            }
+            if ($eKind -ne $newKind -and -not $visioProjectOnM365) {
+                Stop-Script 12 "$Product ($newKind) non puo' essere installato accanto a $e ($eKind): combinazione Retail/Volume non supportata. Nulla e' stato modificato."
+            }
+        }
         $wantPlatform = if ($Arch -eq '64') { 'x64' } else { 'x86' }
         if ($c2r.Piattaforma -and $c2r.Piattaforma -ne $wantPlatform) {
-            Write-Log "Architettura installata ($($c2r.Piattaforma)) diversa da quella richiesta ($wantPlatform): abilito MigrateArch." 'WARN'
-            $migrateArch = $true
+            if ($ArchExplicit) {
+                Stop-Script 12 "Office installato a $($c2r.Piattaforma), richiesto $wantPlatform: cambiare architettura reinstallerebbe tutti i prodotti. Usa Migra o imposta architettura coerente. Nulla e' stato modificato."
+            }
+            $script:Arch = if ($c2r.Piattaforma -eq 'x86') { '32' } else { '64' }
+            Write-Log "Architettura non indicata: uso quella gia' installata ($($c2r.Piattaforma))." 'OK'
         }
     }
     $msi = Get-OfficeMsi
@@ -911,12 +1077,12 @@ function Invoke-Install {
         if ($freeGb -lt $minGb) { Stop-Script 9 "Spazio libero insufficiente su $($env:SystemDrive): $freeGb GB (minimo consigliato $minGb GB)." }
         Write-Log "Spazio libero su $($env:SystemDrive): $freeGb GB."
         if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 'Installazione annullata: chiudere le app Office o abilitare chiudiAppOffice.' }
+        if (-not $Simula) { Assert-OperatingConditions }
     }
 
     $esc = { param($v) [Security.SecurityElement]::Escape([string]$v) }
     $addAttr = "OfficeClientEdition=`"$Arch`" Channel=`"$(& $esc $Channel)`""
     if ($SourceDir) { $addAttr = "SourcePath=`"$(& $esc $SourceDir)`" " + $addAttr }
-    if ($migrateArch) { $addAttr += ' MigrateArch="TRUE"' }
     $pidAttr = ''
     if ($ProductKey) { $pidAttr = " PIDKEY=`"$(& $esc $ProductKey)`"" }
     $excludeXml = ($ExcludeApps | ForEach-Object { "      <ExcludeApp ID=`"$(& $esc $_)`" />" }) -join "`r`n"
@@ -979,9 +1145,7 @@ $excludeXml
         Write-Log 'Prodotto registrato ma eseguibili principali non trovati (possibile per prodotti senza Word/Excel, es. Visio/Project).' 'WARN'
     }
     Write-Log "$Product installato (versione $($after.Versione), piattaforma $($after.Piattaforma))." 'OK'
-    if (-not $ProductKey -and $Product -match 'Retail$') {
-        Write-Log 'Attivazione: al primo avvio l''utente accede con l''account Microsoft associato alla licenza, oppure inserisce la chiave.'
-    }
+    Write-PostInstallLicense
     if ($code -eq 3010) { return 3010 }
     return 0
 }
@@ -997,6 +1161,10 @@ function Invoke-Migrate {
     if ($installed.Count -eq 1 -and $installed[0] -ieq $Product) {
         Write-Log "$Product e' gia' l'unico prodotto installato: migrazione gia' completata, nessuna azione." 'OK'
         return 0
+    }
+    $licensed = Get-LicensedProduct $c2r
+    if ($licensed.Count -gt 1) {
+        Stop-Script 12 "Sul PC ci sono piu' prodotti con licenza ($($licensed -join ', ')). Migra li rimuoverebbe tutti, comprese licenze separate come Visio/Project. Gestiscili prima singolarmente. Nulla e' stato modificato."
     }
     if ($installed.Count -gt 0) { Write-Log "Da sostituire: $($installed -join ', ') -> $Product" }
     else { Write-Log "Nessun Office Click-to-Run presente: verra' solo installato $Product." 'WARN' }
@@ -1022,6 +1190,10 @@ function Invoke-Migrate {
     Write-Log "Spazio libero su $($env:SystemDrive): $freeGb GB." 'OK'
 
     if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 'Migrazione annullata: chiudere le app Office o abilitare chiudiAppOffice. Nulla e'' stato modificato.' }
+    if (-not $Simula) {
+        Assert-OperatingConditions
+        Save-LicenseSnapshot -Reason 'PrimaMigrazione'
+    }
 
     $msi = Get-OfficeMsi
     if ($msi.Count -gt 0 -and -not $RemoveMsiFlag) { Write-Log "Presenti Office MSI ($($msi.Count)): valuta 'rimuoviMsi'." 'WARN' }
@@ -1061,7 +1233,8 @@ function Invoke-Migrate {
     # il vecchio Office (se ancora presente) resta con la sua licenza.
     if ($oldKeys.Count -gt 0) {
         Write-Log '--- RIMOZIONE VECCHIA CHIAVE ---' 'STEP'
-        $targets = @(Get-OfficeLicense | Where-Object { $oldKeys -contains $_.Ultime5 })
+        $licNow = Get-OfficeLicense
+        $targets = @($licNow | Where-Object { $oldKeys -contains $_.Ultime5 })
         if ($targets.Count -eq 0) { Write-Log "Le chiavi $($oldKeys -join ', ') non sono piu' presenti (rimosse con la disinstallazione)." 'OK' }
         else { Remove-OfficeKeyTarget -Targets $targets }
     }
@@ -1107,6 +1280,7 @@ try {
     $ChannelInput   = Resolve-Setting $CanaleAggiornamento 'canaleAggiornamento' $null
     $Language       = Resolve-Setting $Lingua              'lingua'              'it-it'
     $Arch           = Resolve-Setting $Architettura        'architettura'        '64'
+    $ArchExplicit   = -not [string]::IsNullOrWhiteSpace((Resolve-Setting $Architettura 'architettura' ''))
     $ExcludeRaw     = Resolve-Setting $AppEscluse          'appEscluse'          'OneDrive,Lync'
     $ProductKey     = Resolve-Setting $ChiaveProdotto      'chiaveProdotto'      $null
     $CustomField    = Resolve-Setting $CampoPersonalizzato 'campoPersonalizzato' $null
