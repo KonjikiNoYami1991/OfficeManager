@@ -64,7 +64,7 @@ Built for production:
 1. **Administration → Library → Automation → Add → New Script**
 2. Language **PowerShell**, Operating System **Windows**, Architecture **All**, Run As **System**
 3. Paste the contents of [`Office-Manager.ps1`](Office-Manager.ps1)
-4. Add the **Script Variables** below. NinjaOne passes them as environment variables, whose name is the display name in *camelCase* (e.g. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). If you pick different display names, make sure the resulting environment variable matches the one in the table.
+4. Add the **Script Variables** below (step-by-step guide with type, options and defaults for each: [`examples/ninjaone-script-variables.md`](examples/ninjaone-script-variables.md)). NinjaOne passes them as environment variables, whose name is the display name in *camelCase* (e.g. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). If you pick different display names, make sure the resulting environment variable matches the one in the table. NinjaOne always passes a drop-down's default value: that's why the defaults are `Rileva` (detect), which lets the script decide.
 5. Set a suitable **timeout**: the install downloads several GB (at least 60 minutes recommended for `Installa` and `Migra`).
 
 | Variable name (display) | Environment variable | Type | Values / default |
@@ -74,7 +74,7 @@ Built for production:
 | Prodotto Office | `prodottoOffice` | Dropdown or String | default `Rileva` (detect: same product as the license on the PC) |
 | Canale Aggiornamento | `canaleAggiornamento` | Dropdown | empty = automatic |
 | Lingua | `lingua` | String | default `it-it` (also `en-us`, `MatchOS`, …) |
-| Architettura | `architettura` | Dropdown | `64` (default) or `32` |
+| Architettura | `architettura` | Dropdown | `Rileva` (default: same as the installed Office, otherwise 64), `64` or `32` |
 | App Escluse | `appEscluse` | String | default `OneDrive,Lync` |
 | Chiave Prodotto | `chiaveProdotto` | String | optional, `XXXXX-XXXXX-XXXXX-XXXXX-XXXXX` |
 | Chiudi App Office | `chiudiAppOffice` | Checkbox | closes open Word/Excel (⚠️ possible data loss) |
@@ -105,7 +105,7 @@ Requires `ultimeCinqueCifre`. The script:
 ODT with `<Remove All="TRUE" />`. It removes **Click-to-Run Office only**: MSI installs (Office 2016 and earlier from DVD or volume media) are reported, not removed.
 
 ### Installa (install)
-Builds the ODT configuration, validates it and runs it. If the product is already installed, it does nothing. If Office is already on the PC, it only installs when the combination is consistent (see [License protection](#license-protection)), otherwise it tells you to use `Migra`. If `architettura` is not set, it uses the installed one. At the end it reports the license status. Without a product key, the user activates at first launch with the Microsoft account the license belongs to.
+Builds the ODT configuration, validates it and runs it. If the product is already installed, it does nothing. If Office is already on the PC, it only installs when the combination is consistent (see [License protection](#license-protection)), otherwise it tells you to use `Migra`. With `architettura = Rileva` (default) it uses the installed one. At the end it reports the license status. Without a product key, the user activates at first launch with the Microsoft account the license belongs to.
 
 ### Migra (migrate)
 Replaces the installed Office with the one set in `prodottoOffice`, in an order designed to **never leave the PC without Office** because of a foreseeable problem:

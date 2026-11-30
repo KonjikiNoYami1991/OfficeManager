@@ -62,7 +62,7 @@ Accorgimenti per l'uso in produzione:
 1. **Administration → Library → Automation → Add → New Script**
 2. Language **PowerShell**, Operating System **Windows**, Architecture **All**, Run As **System**
 3. Incolla il contenuto di [`Office-Manager.ps1`](Office-Manager.ps1)
-4. Aggiungi le **Script Variables** qui sotto. NinjaOne le passa come variabili d'ambiente: il nome della variabile d'ambiente si ottiene dal nome visualizzato in *camelCase* (es. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). Se usi nomi diversi, controlla che la variabile d'ambiente risultante coincida con quella in tabella.
+4. Aggiungi le **Script Variables** qui sotto (guida passo passo con tipo, opzioni e predefiniti di ognuna: [`examples/ninjaone-script-variables.md`](examples/ninjaone-script-variables.md)). NinjaOne le passa come variabili d'ambiente: il nome della variabile d'ambiente si ottiene dal nome visualizzato in *camelCase* (es. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). Se usi nomi diversi, controlla che la variabile d'ambiente risultante coincida con quella in tabella. Nei menu a tendina NinjaOne passa sempre il valore predefinito: per questo i predefiniti sono `Rileva`, che lascia decidere allo script.
 5. Imposta un **timeout** adeguato: l'installazione scarica diversi GB (consigliati almeno 60 minuti per Installa e Migra).
 
 | Nome variabile (display) | Variabile d'ambiente | Tipo | Valori / predefinito |
@@ -72,7 +72,7 @@ Accorgimenti per l'uso in produzione:
 | Prodotto Office | `prodottoOffice` | Dropdown o String | predefinito `Rileva` (stesso prodotto della licenza presente) |
 | Canale Aggiornamento | `canaleAggiornamento` | Dropdown | vuoto = automatico |
 | Lingua | `lingua` | String | predefinito `it-it` (anche `MatchOS`) |
-| Architettura | `architettura` | Dropdown | `64` (predefinito) o `32` |
+| Architettura | `architettura` | Dropdown | `Rileva` (predefinito: quella di Office già installato, altrimenti 64), `64` o `32` |
 | App Escluse | `appEscluse` | String | predefinito `OneDrive,Lync` |
 | Chiave Prodotto | `chiaveProdotto` | String | opzionale, `XXXXX-XXXXX-XXXXX-XXXXX-XXXXX` |
 | Chiudi App Office | `chiudiAppOffice` | Checkbox | chiude Word/Excel aperti (⚠️ possibile perdita di dati) |
@@ -103,7 +103,7 @@ Richiede `ultimeCinqueCifre`. Lo script:
 ODT con `<Remove All="TRUE" />`. Rimuove **solo Office Click-to-Run**: le installazioni MSI (Office 2016 e precedenti da DVD o volume) vengono segnalate, non rimosse.
 
 ### Installa
-Genera la configurazione ODT, la convalida e la esegue. Se il prodotto è già presente, non fa nulla. Se sul PC c'è già Office, installa solo se la combinazione è coerente (vedi [Protezione delle licenze](#protezione-delle-licenze)), altrimenti indica di usare `Migra`. Se `architettura` non è impostata, usa quella già installata. Al termine riporta lo stato della licenza. Senza product key, l'utente attiva al primo avvio con l'account Microsoft associato alla licenza.
+Genera la configurazione ODT, la convalida e la esegue. Se il prodotto è già presente, non fa nulla. Se sul PC c'è già Office, installa solo se la combinazione è coerente (vedi [Protezione delle licenze](#protezione-delle-licenze)), altrimenti indica di usare `Migra`. Con `architettura = Rileva` (predefinito) usa quella già installata. Al termine riporta lo stato della licenza. Senza product key, l'utente attiva al primo avvio con l'account Microsoft associato alla licenza.
 
 ### Migra
 Sostituisce l'Office installato con quello indicato in `prodottoOffice`, in un ordine pensato per **non lasciare mai il PC senza Office** per un problema prevedibile:

@@ -18,7 +18,7 @@
 | 3 | Prodotto Office | `prodottoOffice` | Drop-down | ❌ | `Rileva` |
 | 4 | Canale Aggiornamento | `canaleAggiornamento` | Drop-down | ❌ | *(nessuno = automatico · none = automatic)* |
 | 5 | Lingua | `lingua` | String/Text | ❌ | `it-it` |
-| 6 | Architettura | `architettura` | Drop-down | ❌ | `64` |
+| 6 | Architettura | `architettura` | Drop-down | ❌ | `Rileva` |
 | 7 | App Escluse | `appEscluse` | String/Text | ❌ | `OneDrive,Lync` |
 | 8 | Chiave Prodotto | `chiaveProdotto` | String/Text | ❌ | *(vuoto · empty)* |
 | 9 | Chiudi App Office | `chiudiAppOffice` | Checkbox | — | ☐ |
@@ -85,9 +85,12 @@
 |---|---|
 | **Type** | Drop-down |
 | **Mandatory** | ❌ |
-| **Options** | `64` · `32` |
-| **Default** | `64` |
-| **Description** | 🇮🇹 Architettura di Office · 🇬🇧 Office architecture |
+| **Options** | `Rileva` · `64` · `32` |
+| **Default** | `Rileva` |
+| **Description** | 🇮🇹 Rileva = quella di Office già installato (altrimenti 64) · 🇬🇧 Rileva = same as the installed Office (otherwise 64) |
+
+🇮🇹 ⚠️ Non mettere `64` come predefinito: NinjaOne passa sempre il predefinito, e lo script lo tratterebbe come una scelta esplicita, bloccando l'installazione sui PC con Office a 32 bit.
+🇬🇧 ⚠️ Don't set `64` as the default: NinjaOne always passes the default, and the script would treat it as an explicit choice, blocking installs on PCs with 32-bit Office.
 
 ### 7. App Escluse
 | | |

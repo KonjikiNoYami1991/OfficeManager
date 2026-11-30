@@ -37,7 +37,7 @@
                            Predefinito: Rileva = stesso prodotto della licenza presente sul PC
       canaleAggiornamento  Canale ODT. Vuoto = automatico (Retail/M365 -> Current, Volume -> PerpetualVLxxxx)
       lingua               Lingua (es. it-it, en-us, MatchOS). Predefinito: it-it
-      architettura         64 oppure 32. Predefinito: 64
+      architettura         Rileva, 64 oppure 32. Predefinito: Rileva = quella di Office gia' installato, altrimenti 64
       appEscluse           App da escludere separate da virgola. Predefinito: OneDrive,Lync
       chiaveProdotto       Product key opzionale (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX). Mai scritta nei log
       chiudiAppOffice      Checkbox: chiude forzatamente le app Office aperte (rischio perdita dati)
@@ -61,7 +61,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  2.3.0
+    Versione:  2.3.1
     Data:      2026-11-30
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -85,6 +85,10 @@
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      2.3.1 - 2026-11-30
+        Corretto:   architettura con predefinito 64 in un dropdown NinjaOne risultava sempre "esplicita"
+                    (NinjaOne passa sempre il predefinito) e bloccava Installa su PC con Office a 32 bit.
+                    Nuovo valore e predefinito Rileva: usa l'architettura di Office gia' installato, altrimenti 64.
       2.3.0 - 2026-11-30
         Modificato: prodottoOffice predefinito = Rileva (stesso prodotto della licenza presente): un valore dimenticato
                     non installa piu' un Office per cui non si ha licenza. Pensato per chi conserva licenze 2019/2021.
@@ -162,7 +166,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '2.3.0'
+$ScriptVersion = '2.3.1'
 $ScriptDate    = '2026-11-30'
 
 # ==========================================================================================
@@ -1353,8 +1357,13 @@ try {
     $Product        = Resolve-Setting $ProdottoOffice      'prodottoOffice'      'Rileva'
     $ChannelInput   = Resolve-Setting $CanaleAggiornamento 'canaleAggiornamento' $null
     $Language       = Resolve-Setting $Lingua              'lingua'              'it-it'
-    $Arch           = Resolve-Setting $Architettura        'architettura'        '64'
-    $ArchExplicit   = -not [string]::IsNullOrWhiteSpace((Resolve-Setting $Architettura 'architettura' ''))
+    $Arch           = Resolve-Setting $Architettura        'architettura'        'Rileva'
+    # NinjaOne passa sempre il valore predefinito di un dropdown: per questo "nessuna scelta" si esprime con Rileva/Auto
+    $ArchExplicit   = ($Arch -notmatch '^(?i)(Rileva|Auto)$')
+    if (-not $ArchExplicit) {
+        $c2rArch = Get-OfficeC2R
+        if ($c2rArch -and $c2rArch.Piattaforma -eq 'x86') { $Arch = '32' } else { $Arch = '64' }
+    }
     $ExcludeRaw     = Resolve-Setting $AppEscluse          'appEscluse'          'OneDrive,Lync'
     $ProductKey     = Resolve-Setting $ChiaveProdotto      'chiaveProdotto'      $null
     $CustomField    = Resolve-Setting $CampoPersonalizzato 'campoPersonalizzato' $null
