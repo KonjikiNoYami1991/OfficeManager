@@ -16,6 +16,7 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 - [Requisiti](#requisiti)
 - [Configurazione in NinjaOne](#configurazione-in-ninjaone)
 - [Azioni](#azioni)
+- [Scenari tipici con licenze 2019 e 2021](#scenari-tipici-con-licenze-2019-e-2021)
 - [Product ID e canali](#product-id-e-canali)
 - [Uso da riga di comando](#uso-da-riga-di-comando)
 - [Codici di uscita](#codici-di-uscita)
@@ -66,9 +67,9 @@ Accorgimenti per l'uso in produzione:
 
 | Nome variabile (display) | Variabile d'ambiente | Tipo | Valori / predefinito |
 |---|---|---|---|
-| Azione | `azione` | Dropdown, **obbligatoria** | `Audit`, `RimuoviChiave`, `Disinstalla`, `Installa`, `Migra` |
+| Azione | `azione` | Dropdown, **obbligatoria** | `Audit`, `RimuoviChiave`, `Disinstalla`, `Installa`, `Migra` (accettati anche `Recupera` = Audit e `Disattiva` = RimuoviChiave) |
 | Ultime Cinque Cifre | `ultimeCinqueCifre` | String | 5 caratteri, oppure `TUTTE` |
-| Prodotto Office | `prodottoOffice` | Dropdown o String | predefinito `HomeBusiness2024Retail` |
+| Prodotto Office | `prodottoOffice` | Dropdown o String | predefinito `Rileva` (stesso prodotto della licenza presente) |
 | Canale Aggiornamento | `canaleAggiornamento` | Dropdown | vuoto = automatico |
 | Lingua | `lingua` | String | predefinito `it-it` (anche `MatchOS`) |
 | Architettura | `architettura` | Dropdown | `64` (predefinito) o `32` |
@@ -123,6 +124,22 @@ Sostituisce l'Office installato con quello indicato in `prodottoOffice`, in un o
 
 **Cosa non fa:** non converte le licenze (una licenza 2019 resta 2019, per il 2024 ne serve una nuova) e non sposta dati: documenti e impostazioni restano nel profilo utente, perché la disinstallazione di Office non li cancella.
 
+## Scenari tipici con licenze 2019 e 2021
+
+Pensati per chi continua a usare Office 2019 Home & Business o Office 2021 Professional Plus perché non ha licenze più recenti. Con `prodottoOffice = Rileva` (predefinito) lo script reinstalla **lo stesso prodotto della licenza presente**, senza rischio di installarne uno diverso.
+
+| Scenario | Come fare |
+|---|---|
+| **Inventario**: quali PC hanno quale licenza | `Audit` (o `Recupera`) pianificato con `campoPersonalizzato`. Mostra anche il Product ID esatto, es. `HomeBusiness2019Retail` o `ProPlus2021Volume` |
+| **Spostare una licenza da un PC vecchio a uno nuovo** | PC vecchio: `Audit`, poi `RimuoviChiave` (o `Disattiva`) con gli ultimi 5 caratteri, poi `Disinstalla`. PC nuovo: `Installa` con il Product ID letto in Audit e, se serve, `chiaveProdotto` |
+| **Reinstallare o riparare Office** | `Disinstalla`, poi `Installa` con `Rileva` |
+| **Passare da 32 a 64 bit mantenendo la licenza** | `Migra` con `Rileva` e `architettura = 64`: la chiave del prodotto non viene toccata |
+| **Passare a Office 2024 quando avrete le licenze** | `Migra` con `prodottoOffice = HomeBusiness2024Retail` (o il prodotto acquistato) e `ultimeCinqueCifre` della vecchia chiave |
+
+> ⚠️ Prima di rimuovere una chiave Retail assicurati di avere la **chiave completa** o l'account Microsoft a cui è associata: dal PC si leggono solo gli ultimi 5 caratteri. Per le chiavi MAK ogni nuova attivazione consuma un'attivazione del contratto.
+
+> ℹ️ Office 2019 e 2021 sono fuori supporto: funzionano e le licenze restano valide, ma non ricevono più aggiornamenti di sicurezza. Lo script lo segnala senza impedire nulla. Microsoft potrebbe smettere di distribuire alcuni Product ID tramite ODT: in quel caso l'installazione fallisce con codice `5` e i log ODT lo indicano.
+
 ## Product ID e canali
 
 Il canale si sceglie automaticamente in base al prodotto:
@@ -130,7 +147,7 @@ Il canale si sceglie automaticamente in base al prodotto:
 | Product ID (esempi) | Canale automatico |
 |---|---|
 | `HomeBusiness2024Retail` | `Current` |
-| `HomeBusiness2021Retail`, `HomeBusiness2019Retail` | `Current` |
+| `HomeBusiness2021Retail`, `HomeBusiness2019Retail`, `ProPlus2021Retail` | `Current` |
 | `O365BusinessRetail`, `O365ProPlusRetail` (Microsoft 365) | `Current` (modificabile, es. `MonthlyEnterprise`) |
 | `ProPlus2024Volume`, `Standard2024Volume` | `PerpetualVL2024` |
 | `ProPlus2021Volume`, `Standard2021Volume` | `PerpetualVL2021` |

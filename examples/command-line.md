@@ -31,6 +31,24 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Office-Manager.ps1 -Az
 .\Office-Manager.ps1 -Azione Migra -UltimeCinqueCifre TUTTE -ProdottoOffice HomeBusiness2024Retail -ChiudiAppOffice
 ```
 
+## 🇮🇹 Reinstallare lo stesso prodotto della licenza presente · 🇬🇧 Reinstall the same product as the current license
+
+```powershell
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice Rileva
+```
+
+## 🇮🇹 Da 32 a 64 bit mantenendo la licenza · 🇬🇧 32 to 64 bit keeping the license
+
+```powershell
+.\Office-Manager.ps1 -Azione Migra -ProdottoOffice Rileva -Architettura 64 -Simulazione
+```
+
+## 🇮🇹 PC nuovo con licenza Office 2019 Home & Business spostata · 🇬🇧 New PC with a moved Office 2019 Home & Business license
+
+```powershell
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2019Retail -Lingua it-it
+```
+
 ## Office LTSC 2024 Professional Plus
 
 ```powershell

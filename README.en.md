@@ -18,6 +18,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 - [Requirements](#requirements)
 - [NinjaOne setup](#ninjaone-setup)
 - [Actions](#actions)
+- [Typical scenarios with 2019 and 2021 licenses](#typical-scenarios-with-2019-and-2021-licenses)
 - [Product IDs and channels](#product-ids-and-channels)
 - [Command-line usage](#command-line-usage)
 - [Exit codes](#exit-codes)
@@ -70,7 +71,7 @@ Built for production:
 |---|---|---|---|
 | Azione | `azione` | Dropdown, **mandatory** | `Audit`, `RimuoviChiave` (remove key), `Disinstalla` (uninstall), `Installa` (install), `Migra` (migrate) |
 | Ultime Cinque Cifre | `ultimeCinqueCifre` | String | 5 characters, or `TUTTE` (all) |
-| Prodotto Office | `prodottoOffice` | Dropdown or String | default `HomeBusiness2024Retail` |
+| Prodotto Office | `prodottoOffice` | Dropdown or String | default `Rileva` (detect: same product as the license on the PC) |
 | Canale Aggiornamento | `canaleAggiornamento` | Dropdown | empty = automatic |
 | Lingua | `lingua` | String | default `it-it` (also `en-us`, `MatchOS`, …) |
 | Architettura | `architettura` | Dropdown | `64` (default) or `32` |
@@ -125,6 +126,22 @@ Replaces the installed Office with the one set in `prodottoOffice`, in an order 
 
 **What it doesn't do:** it doesn't convert licenses (a 2019 license stays 2019; 2024 needs a new one) and it doesn't move data: documents and settings stay in the user profile, because uninstalling Office doesn't delete them.
 
+## Typical scenarios with 2019 and 2021 licenses
+
+For organizations that keep using Office 2019 Home & Business or Office 2021 Professional Plus because they don't have newer licenses. With `prodottoOffice = Rileva` (default) the script reinstalls **the same product as the license on the PC**, with no risk of installing a different one.
+
+| Scenario | How |
+|---|---|
+| **Inventory**: which PC has which license | Scheduled `Audit` (or `Recupera`) with `campoPersonalizzato`. It also shows the exact Product ID, e.g. `HomeBusiness2019Retail` or `ProPlus2021Volume` |
+| **Move a license from an old PC to a new one** | Old PC: `Audit`, then `RimuoviChiave` (or `Disattiva`) with the last 5 characters, then `Disinstalla`. New PC: `Installa` with the Product ID read by Audit and, if needed, `chiaveProdotto` |
+| **Reinstall or repair Office** | `Disinstalla`, then `Installa` with `Rileva` |
+| **Switch from 32 to 64 bit keeping the license** | `Migra` with `Rileva` and `architettura = 64`: the product's key is not touched |
+| **Move to Office 2024 once you have the licenses** | `Migra` with `prodottoOffice = HomeBusiness2024Retail` (or the product you bought) and the old key's `ultimeCinqueCifre` |
+
+> ⚠️ Before removing a Retail key, make sure you have the **full key** or the Microsoft account it's tied to: only the last 5 characters can be read from the PC. For MAK keys, every new activation consumes one activation from your agreement.
+
+> ℹ️ Office 2019 and 2021 are out of support: they work and the licenses remain valid, but they no longer get security updates. The script points this out without blocking anything. Microsoft may stop serving some Product IDs through ODT: in that case the install fails with exit code `5` and the ODT logs say so.
+
 ## Product IDs and channels
 
 The update channel is picked automatically from the product:
@@ -132,7 +149,7 @@ The update channel is picked automatically from the product:
 | Product ID (examples) | Automatic channel |
 |---|---|
 | `HomeBusiness2024Retail` | `Current` |
-| `HomeBusiness2021Retail`, `HomeBusiness2019Retail` | `Current` |
+| `HomeBusiness2021Retail`, `HomeBusiness2019Retail`, `ProPlus2021Retail` | `Current` |
 | `O365BusinessRetail`, `O365ProPlusRetail` (Microsoft 365) | `Current` (can be changed, e.g. `MonthlyEnterprise`) |
 | `ProPlus2024Volume`, `Standard2024Volume` | `PerpetualVL2024` |
 | `ProPlus2021Volume`, `Standard2021Volume` | `PerpetualVL2021` |

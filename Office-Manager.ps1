@@ -33,7 +33,8 @@
     VARIABILI NINJAONE (nome variabile d'ambiente -> significato):
       azione               Dropdown: Audit, RimuoviChiave, Disinstalla, Installa, Migra   (obbligatoria)
       ultimeCinqueCifre    Ultimi 5 caratteri della chiave da rimuovere, oppure TUTTE
-      prodottoOffice       Product ID ODT (es. HomeBusiness2024Retail). Predefinito: HomeBusiness2024Retail
+      prodottoOffice       Product ID ODT (es. HomeBusiness2019Retail, ProPlus2021Volume) oppure Rileva.
+                           Predefinito: Rileva = stesso prodotto della licenza presente sul PC
       canaleAggiornamento  Canale ODT. Vuoto = automatico (Retail/M365 -> Current, Volume -> PerpetualVLxxxx)
       lingua               Lingua (es. it-it, en-us, MatchOS). Predefinito: it-it
       architettura         64 oppure 32. Predefinito: 64
@@ -60,7 +61,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  2.2.0
+    Versione:  2.3.0
     Data:      2026-11-30
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -84,6 +85,15 @@
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      2.3.0 - 2026-11-30
+        Modificato: prodottoOffice predefinito = Rileva (stesso prodotto della licenza presente): un valore dimenticato
+                    non installa piu' un Office per cui non si ha licenza. Pensato per chi conserva licenze 2019/2021.
+        Corretto:   Migra verso lo stesso prodotto (es. cambio architettura) con TUTTE avrebbe rimosso la chiave del
+                    prodotto appena reinstallato: ora le chiavi che appartengono al prodotto di destinazione non
+                    vengono mai rimosse. Migra con stesso prodotto e architettura diversa esplicita non e' piu' saltato.
+        Aggiunto:   sinonimi azione Recupera (= Audit) e Disattiva (= RimuoviChiave), come i vecchi script.
+                    Product ID ricavato dal nome della licenza (es. ProPlus2021Volume) mostrato in Audit e nel
+                    Custom Field; avviso di incoerenza tra prodotto installato e licenza (Retail/Volume).
       2.2.0 - 2026-11-30
         Aggiunto:   protezione licenze. Migra si blocca (12) se ci sono piu' prodotti con licenza (es. Visio/Project);
                     Installa si blocca (12) se il nuovo prodotto e' di versione diversa o mescola Retail e Volume
@@ -131,7 +141,7 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra')]
+    [ValidateSet('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra', 'Recupera', 'Disattiva')]
     [string]$Azione,
     [string]$UltimeCinqueCifre,
     [string]$ProdottoOffice,
@@ -152,7 +162,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '2.2.0'
+$ScriptVersion = '2.3.0'
 $ScriptDate    = '2026-11-30'
 
 # ==========================================================================================
@@ -402,6 +412,48 @@ function Get-LicenseType {
     return 'Altro'
 }
 
+function Get-ProductIdFromLicense {
+    # Il nome della licenza contiene il Product ID ODT, es.
+    #   "Office 19, Office19HomeBusiness2019R_Retail edition"   -> HomeBusiness2019Retail
+    #   "Office 21, Office21ProPlus2021VL_KMS_Client_AE edition" -> ProPlus2021Volume
+    # Restituisce $null se il nome non segue lo schema (es. Microsoft 365, Office 2016).
+    param([AllowNull()][string]$Name)
+    if (-not $Name) { return $null }
+    if ($Name -match 'Office\d{2}([A-Za-z]+?)(20\d{2})(VL|R)_') {
+        $kind = if ($Matches[3] -eq 'VL') { 'Volume' } else { 'Retail' }
+        return "$($Matches[1])$($Matches[2])$kind"
+    }
+    return $null
+}
+
+function Get-LicenseFamily {
+    # "Office 19, ..." -> 2019 ; "Office 16, ..." -> 2016 (anche Microsoft 365)
+    param([AllowNull()][string]$Name)
+    if ($Name -and $Name -match 'Office\s?(\d{2})') { return '20' + $Matches[1] }
+    return $null
+}
+
+function Test-LicenseBelongsToProduct {
+    # Prudenza: nel dubbio la licenza viene considerata del prodotto (cosi' la chiave NON viene rimossa).
+    param($License, [string]$ProductId)
+    if ($License.ProdottoId) { return ($License.ProdottoId -ieq $ProductId) }
+    $lf = Get-LicenseFamily $License.Nome
+    if (-not $lf) { return $true }
+    $pf = Get-ProductFamily $ProductId
+    return ($lf -eq $pf -or ($lf -eq '2016' -and $pf -eq 'M365'))
+}
+
+function Resolve-DetectedProduct {
+    # prodottoOffice = Rileva: ricava il Product ID dalla licenza presente o dal prodotto installato.
+    $lic = Get-OfficeLicense
+    $ids = @($lic | ForEach-Object { $_.ProdottoId } | Where-Object { $_ } | Select-Object -Unique)
+    if ($ids.Count -eq 1) { Write-Log "Prodotto rilevato dalla licenza: $($ids[0])" 'OK'; return $ids[0] }
+    if ($ids.Count -gt 1) { Write-Log "Piu' licenze Office presenti ($($ids -join ', ')): impossibile scegliere da sola." 'WARN'; return $null }
+    $licensed = Get-LicensedProduct (Get-OfficeC2R)
+    if ($licensed.Count -eq 1) { Write-Log "Prodotto rilevato dall'installazione: $($licensed[0])" 'OK'; return $licensed[0] }
+    return $null
+}
+
 function Get-ProductFamily {
     # Famiglia di versione di un Product ID ODT: 2019/2021/2024, M365, oppure 2016 (Product ID senza anno)
     param([string]$Id)
@@ -454,6 +506,7 @@ function Get-OfficeLicense {
                 Ultime5     = [string]$i.PartialProductKey
                 Stato       = Convert-LicenseStatus $i.LicenseStatus
                 Tipo        = Get-LicenseType $i.Description
+                ProdottoId  = Get-ProductIdFromLicense $i.Name
                 Cim         = $i
             }
         }
@@ -481,6 +534,7 @@ function Get-OfficeLicense {
                     Ultime5     = $cur['Ultime5']
                     Stato       = $cur['Stato']
                     Tipo        = Get-LicenseType $cur['Descrizione']
+                    ProdottoId  = Get-ProductIdFromLicense $cur['Nome']
                     Cim         = $null
                 }
             }
@@ -873,11 +927,22 @@ function Invoke-Audit {
         Write-Log "    Stato              : $($l.Stato)"
         Write-Log "    Tipo               : $($l.Tipo)"
         Write-Log "    Fonte              : $($l.Fonte)"
-        $short = ($l.Nome -split ',')[0].Trim()
-        $summary += "$short - $($l.Ultime5) - $($l.Stato)"
+        if ($l.ProdottoId) { Write-Log "    Product ID         : $($l.ProdottoId)  (da usare in prodottoOffice per reinstallare)" }
+        $short = if ($l.ProdottoId) { $l.ProdottoId } else { ($l.Nome -split ',')[0].Trim() }
+        $summary += "$short - $($l.Tipo) - $($l.Ultime5) - $($l.Stato)"
     }
-    if ($lic | Where-Object { $_.Nome -match 'Office 19|Office 21' -or $_.Descrizione -match 'Office 19|Office 21' }) {
-        Write-Log 'ATTENZIONE: rilevata licenza Office 2019 o 2021, entrambe fuori supporto Microsoft (14/10/2025 e 13/10/2026).' 'WARN'
+    # Coerenza tra prodotto installato e licenza (es. ProPlus2021Volume installato con chiave Retail: non si attiva)
+    $installedIds = Get-LicensedProduct $c2r
+    foreach ($l in $lic) {
+        if (-not $l.ProdottoId) { continue }
+        $sameFamily = @($installedIds | Where-Object { (Get-ProductFamily $_) -eq (Get-ProductFamily $l.ProdottoId) })
+        if ($sameFamily.Count -gt 0 -and -not ($installedIds -contains $l.ProdottoId)) {
+            Write-Log "INCOERENZA: licenza $($l.ProdottoId) ma installato $($sameFamily -join ', '). Il prodotto installato potrebbe non attivarsi con questa licenza." 'WARN'
+        }
+    }
+    $eos = @($lic | Where-Object { (Get-LicenseFamily $_.Nome) -in @('2016', '2019', '2021') -and $_.Tipo -ne 'Abbonamento' })
+    if ($eos.Count -gt 0) {
+        Write-Log 'Nota: licenze Office 2016/2019/2021 fuori supporto Microsoft (niente piu'' aggiornamenti di sicurezza). Restano valide e utilizzabili: conserva le chiavi complete.' 'WARN'
     }
     Write-Log 'Usa gli ultimi 5 caratteri per identificare la licenza nel tuo registro acquisti o nell''account Microsoft.'
     Set-NinjaField -Name $CustomField -Value (($summary -join ' / ') + " - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
@@ -1158,9 +1223,13 @@ function Invoke-Migrate {
     $c2r = Get-OfficeC2R
     $installed = @()
     if ($c2r) { $installed = @($c2r.Prodotti) }
+    $wantPlatform = if ($Arch -eq '64') { 'x64' } else { 'x86' }
     if ($installed.Count -eq 1 -and $installed[0] -ieq $Product) {
-        Write-Log "$Product e' gia' l'unico prodotto installato: migrazione gia' completata, nessuna azione." 'OK'
-        return 0
+        if (-not $c2r.Piattaforma -or $c2r.Piattaforma -eq $wantPlatform -or -not $ArchExplicit) {
+            Write-Log "$Product ($($c2r.Piattaforma)) e' gia' l'unico prodotto installato: niente da migrare." 'OK'
+            return 0
+        }
+        Write-Log "Stesso prodotto $Product, cambio architettura $($c2r.Piattaforma) -> $wantPlatform: la licenza verra' mantenuta." 'STEP'
     }
     $licensed = Get-LicensedProduct $c2r
     if ($licensed.Count -gt 1) {
@@ -1174,8 +1243,13 @@ function Invoke-Migrate {
     if ($Last5) {
         if ($Last5 -ine 'TUTTE' -and $Last5 -notmatch '^[A-Za-z0-9]{5}$') { Stop-Script 3 "Valore 'ultimeCinqueCifre' non valido: '$Last5'." }
         $lic = Get-OfficeLicense
-        if ($Last5 -ieq 'TUTTE') { $oldKeys = @($lic | ForEach-Object { $_.Ultime5 }) }
-        elseif (@($lic | Where-Object { $_.Ultime5 -ieq $Last5 }).Count -gt 0) { $oldKeys = @($Last5) }
+        # Mai rimuovere la chiave della licenza che servira' al prodotto da installare (es. reinstallazione o cambio architettura)
+        $keep = @($lic | Where-Object { Test-LicenseBelongsToProduct $_ $Product })
+        foreach ($k in $keep) { Write-Log "Chiave $($k.Ultime5) mantenuta: appartiene a $Product, che verra' reinstallato." 'OK' }
+        $removable = @($lic | Where-Object { -not (Test-LicenseBelongsToProduct $_ $Product) })
+        if ($Last5 -ieq 'TUTTE') { $oldKeys = @($removable | ForEach-Object { $_.Ultime5 }) }
+        elseif (@($removable | Where-Object { $_.Ultime5 -ieq $Last5 }).Count -gt 0) { $oldKeys = @($Last5) }
+        elseif (@($keep | Where-Object { $_.Ultime5 -ieq $Last5 }).Count -gt 0) { Write-Log "La chiave $Last5 non verra' rimossa." 'WARN' }
         elseif ($lic.Count -gt 0) {
             Write-Log "Chiavi Office presenti: $((@($lic | ForEach-Object { $_.Ultime5 })) -join ', ')"
             Stop-Script 10 "La chiave '$Last5' non e' installata su questo PC. Migrazione annullata, nulla e' stato modificato."
@@ -1234,7 +1308,7 @@ function Invoke-Migrate {
     if ($oldKeys.Count -gt 0) {
         Write-Log '--- RIMOZIONE VECCHIA CHIAVE ---' 'STEP'
         $licNow = Get-OfficeLicense
-        $targets = @($licNow | Where-Object { $oldKeys -contains $_.Ultime5 })
+        $targets = @($licNow | Where-Object { ($oldKeys -contains $_.Ultime5) -and -not (Test-LicenseBelongsToProduct $_ $Product) })
         if ($targets.Count -eq 0) { Write-Log "Le chiavi $($oldKeys -join ', ') non sono piu' presenti (rimosse con la disinstallazione)." 'OK' }
         else { Remove-OfficeKeyTarget -Targets $targets }
     }
@@ -1276,7 +1350,7 @@ try {
     # --- Risoluzione impostazioni (parametri > variabili NinjaOne > predefiniti) ---
     $Action         = Resolve-Setting $Azione              'azione'              $null
     $Last5          = Resolve-Setting $UltimeCinqueCifre   'ultimeCinqueCifre'   $null
-    $Product        = Resolve-Setting $ProdottoOffice      'prodottoOffice'      'HomeBusiness2024Retail'
+    $Product        = Resolve-Setting $ProdottoOffice      'prodottoOffice'      'Rileva'
     $ChannelInput   = Resolve-Setting $CanaleAggiornamento 'canaleAggiornamento' $null
     $Language       = Resolve-Setting $Lingua              'lingua'              'it-it'
     $Arch           = Resolve-Setting $Architettura        'architettura'        '64'
@@ -1291,13 +1365,26 @@ try {
 
     # --- Validazione ---
     $validActions = @('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra')
+    # Sinonimi con i nomi dei vecchi script separati
+    $aliases = @{ 'Recupera' = 'Audit'; 'RecuperaLicenza' = 'Audit'; 'Disattiva' = 'RimuoviChiave'; 'DisattivaLicenza' = 'RimuoviChiave' }
+    foreach ($k in $aliases.Keys) { if ($Action -ieq $k) { $Action = $aliases[$k] } }
     if (-not $Action) { Stop-Script 3 "Azione non specificata. Imposta la variabile 'azione' ($($validActions -join ', '))." }
     $match = $validActions | Where-Object { $_ -ieq $Action } | Select-Object -First 1
     if (-not $match) { Stop-Script 3 "Azione '$Action' non valida. Valori ammessi: $($validActions -join ', ')." }
     $Action = $match
 
+    if ($Product -ieq 'Rileva') {
+        if ($Action -in @('Installa', 'Migra')) {
+            $detected = Resolve-DetectedProduct
+            if (-not $detected) {
+                Stop-Script 3 "prodottoOffice = Rileva, ma sul PC non c'e' una licenza o un prodotto Office univoco. Indica il Product ID (es. HomeBusiness2019Retail, ProPlus2021Volume)."
+            }
+            $Product = $detected
+        }
+        else { $Product = 'HomeBusiness2024Retail' }   # non usato da Audit/RimuoviChiave/Disinstalla
+    }
     if ($Product -notmatch '^[A-Za-z0-9]+(Retail|Volume)$') {
-        Stop-Script 3 "Product ID '$Product' non valido (es. HomeBusiness2024Retail, ProPlus2024Volume, O365BusinessRetail)."
+        Stop-Script 3 "Product ID '$Product' non valido (es. HomeBusiness2019Retail, ProPlus2021Volume, HomeBusiness2024Retail, O365BusinessRetail)."
     }
     if ($ChannelInput) { $Channel = $ChannelInput }
     elseif ($Product -match '2024Volume$') { $Channel = 'PerpetualVL2024' }

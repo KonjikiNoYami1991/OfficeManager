@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | 1 | Azione | `azione` | Drop-down | ✅ | `Audit` |
 | 2 | Ultime Cinque Cifre | `ultimeCinqueCifre` | String/Text | ❌ | *(vuoto · empty)* |
-| 3 | Prodotto Office | `prodottoOffice` | Drop-down | ❌ | `HomeBusiness2024Retail` |
+| 3 | Prodotto Office | `prodottoOffice` | Drop-down | ❌ | `Rileva` |
 | 4 | Canale Aggiornamento | `canaleAggiornamento` | Drop-down | ❌ | *(nessuno = automatico · none = automatic)* |
 | 5 | Lingua | `lingua` | String/Text | ❌ | `it-it` |
 | 6 | Architettura | `architettura` | Drop-down | ❌ | `64` |
@@ -39,7 +39,7 @@
 |---|---|
 | **Type** | Drop-down |
 | **Mandatory** | ✅ |
-| **Options** | `Audit` · `RimuoviChiave` · `Disinstalla` · `Installa` · `Migra` |
+| **Options** | `Audit` · `RimuoviChiave` · `Disinstalla` · `Installa` · `Migra` 🇮🇹 *(accettati anche `Recupera` e `Disattiva`)* 🇬🇧 *(`Recupera` and `Disattiva` also accepted)* |
 | **Default** | `Audit` |
 | **Description** | 🇮🇹 Operazione da eseguire · 🇬🇧 Operation to run (Audit, remove key, uninstall, install, migrate) |
 
@@ -56,9 +56,9 @@
 |---|---|
 | **Type** | Drop-down |
 | **Mandatory** | ❌ |
-| **Options** | `HomeBusiness2024Retail` · `HomeBusiness2021Retail` · `HomeBusiness2019Retail` · `ProPlus2024Volume` · `Standard2024Volume` · `ProPlus2021Volume` · `Standard2021Volume` · `ProPlus2019Volume` · `Standard2019Volume` · `O365BusinessRetail` · `O365ProPlusRetail` |
-| **Default** | `HomeBusiness2024Retail` |
-| **Description** | 🇮🇹 Product ID di ODT da installare. Usata da Installa e Migra · 🇬🇧 ODT Product ID to install. Used by Installa and Migra |
+| **Options** | `Rileva` · `HomeBusiness2019Retail` · `ProPlus2021Volume` · `ProPlus2021Retail` · `HomeBusiness2021Retail` · `HomeBusiness2024Retail` · `ProPlus2024Volume` · `Standard2024Volume` · `ProPlus2021Volume` · `Standard2021Volume` · `ProPlus2019Volume` · `Standard2019Volume` · `O365BusinessRetail` · `O365ProPlusRetail` |
+| **Default** | `Rileva` |
+| **Description** | 🇮🇹 Product ID di ODT da installare, oppure Rileva = stesso prodotto della licenza presente. Usata da Installa e Migra · 🇬🇧 ODT Product ID to install, or Rileva = same product as the license on the PC. Used by Installa and Migra |
 
 🇮🇹 Tieni nell'elenco solo i prodotti per cui hai licenze. Se preferisci la libertà totale, usa il tipo String/Text: lo script valida comunque il formato.
 🇬🇧 Only list the products you hold licenses for. If you want full freedom, use String/Text instead: the script still validates the format.
