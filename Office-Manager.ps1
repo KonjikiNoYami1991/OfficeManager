@@ -13,7 +13,8 @@
       RimuoviChiave  Rimuove dal PC la chiave Office indicata (ultimi 5 caratteri) oppure TUTTE.
       Disinstalla    Disinstalla tutti i prodotti Office Click-to-Run tramite Office Deployment Tool.
       Installa       Installa un prodotto Office Click-to-Run (2019/2021/2024 Retail o Volume, Microsoft 365).
-      Migra          RimuoviChiave (se indicata) + Disinstalla + Installa, in sequenza.
+      Migra          Sostituisce Office in sicurezza: controlli, download completo del nuovo Office in locale,
+                     poi disinstallazione, installazione dalla copia locale e rimozione della vecchia chiave.
 
     Caratteristiche principali:
       - Compatibile con Windows PowerShell 5.1 come SYSTEM (contesto NinjaOne), nessuna interazione.
@@ -59,7 +60,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  2.0.1
+    Versione:  2.1.0
     Data:      2026-11-30
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -80,6 +81,18 @@
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      2.1.0 - 2026-11-30
+        Modificato: Migra non lascia piu' il PC senza Office per problemi prevedibili. Nuovo ordine:
+                    controlli in sola lettura (chiave presente, spazio >= 10 GB, app chiuse) -> ODT firmato
+                    -> download completo del nuovo Office in C:\ProgramData\OfficeManager\Source
+                    -> solo allora disinstallazione e installazione dalla copia locale; la vecchia chiave
+                    viene rimossa per ultima, a installazione riuscita (le chiavi da togliere sono fissate nei
+                    controlli iniziali, quindi TUTTE non tocca mai la chiave del nuovo Office).
+                    Se il download fallisce, l'Office esistente non viene toccato. Dopo un 3010 basta rilanciare Migra.
+        Aggiunto:   Installa riusa automaticamente la copia locale lasciata da un Migra interrotto da riavvio (3010);
+                    la copia locale viene eliminata dopo l'installazione riuscita, conservata in caso di errore
+                    e ripulita dopo 7 giorni; in simulazione Migra verifica anche che ODT sia scaricabile;
+                    Migra gia' completato (prodotto di destinazione unico installato) = nessuna azione.
       2.0.1 - 2026-11-30
         Aggiunto:   riga di log con tutte le impostazioni lette (product key mascherata), per verificare
                     le variabili di script NinjaOne.
@@ -126,7 +139,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '2.0.1'
+$ScriptVersion = '2.1.0'
 $ScriptDate    = '2026-11-30'
 
 # ==========================================================================================
@@ -158,6 +171,7 @@ if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProces
 $BaseDir   = Join-Path $env:ProgramData 'OfficeManager'
 $LogDir    = Join-Path $BaseDir 'Logs'
 $CacheDir  = Join-Path $BaseDir 'ODT'
+$SourceRoot = Join-Path $BaseDir 'Source'   # copie locali di Office scaricate prima di Migra/Installa
 $RunStamp  = Get-Date -Format 'yyyyMMdd_HHmmss'
 $WorkDir   = Join-Path $BaseDir "Work\$RunStamp"
 $LogFile   = Join-Path $LogDir "$ScriptName`_$RunStamp.log"
@@ -218,6 +232,12 @@ function Initialize-Logging {
     Get-ChildItem -LiteralPath $LogDir -Filter "$ScriptName`_*.log" -File -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -Skip 30 |
         Remove-Item -Force -ErrorAction SilentlyContinue
+    # Le copie locali di Office (diversi GB) piu' vecchie di 7 giorni vengono eliminate
+    if (Test-Path -LiteralPath $SourceRoot) {
+        Get-ChildItem -LiteralPath $SourceRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } |
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Resolve-Setting {
@@ -572,9 +592,84 @@ function Save-OdtXml {
 }
 
 function Invoke-Odt {
-    param([string]$SetupPath, [string]$ConfigPath)
-    $p = Start-Process -FilePath $SetupPath -ArgumentList "/configure `"$ConfigPath`"" -Wait -PassThru -WindowStyle Hidden
+    param([string]$SetupPath, [string]$ConfigPath, [ValidateSet('configure', 'download')][string]$Mode = 'configure')
+    $p = Start-Process -FilePath $SetupPath -ArgumentList "/$Mode `"$ConfigPath`"" -Wait -PassThru -WindowStyle Hidden
     return [int]$p.ExitCode
+}
+
+function Get-FreeSpaceGb {
+    $drive = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID = '$($env:SystemDrive)'"
+    return [math]::Round($drive.FreeSpace / 1GB, 1)
+}
+
+function Get-DownloadLanguage {
+    # ODT in modalita' /download ha bisogno di una lingua esplicita: MatchOS/MatchInstalled/MatchPreviousMSI
+    # vengono convertiti nella lingua di installazione di Windows.
+    if ($Language -match '^Match') {
+        $osLang = [Globalization.CultureInfo]::InstalledUICulture.Name.ToLowerInvariant()
+        Write-Log "Lingua '$Language' convertita in '$osLang' (lingua di Windows) per la copia locale."
+        return $osLang
+    }
+    return $Language.ToLowerInvariant()
+}
+
+function Get-SourceDir {
+    param([string]$Lang)
+    return Join-Path $SourceRoot ('{0}_{1}_x{2}_{3}' -f $Product, $Channel, $Arch, $Lang)
+}
+
+function Test-SourceComplete {
+    param([string]$Dir)
+    if (-not (Test-Path -LiteralPath (Join-Path $Dir 'download.ok'))) { return $false }
+    $data = Join-Path $Dir 'Office\Data'
+    if (-not (Test-Path -LiteralPath $data)) { return $false }
+    $size = (Get-ChildItem -LiteralPath $data -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+    return ($size -gt 500MB)
+}
+
+function Remove-SourceDir {
+    param([string]$Dir)
+    if ($Dir -and (Test-Path -LiteralPath $Dir)) {
+        Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Log "Copia locale di Office eliminata: $Dir"
+    }
+}
+
+function Invoke-OfficeDownload {
+    # Scarica il nuovo Office in una cartella locale PRIMA di toccare l'installazione esistente.
+    param([string]$SetupPath, [string]$SourceDir, [string]$Lang)
+    if (Test-SourceComplete -Dir $SourceDir) {
+        Write-Log "Copia locale gia' presente e completa: $SourceDir (nessun nuovo download)." 'OK'
+        return $true
+    }
+    if (Test-Path -LiteralPath $SourceDir) { Remove-Item -LiteralPath $SourceDir -Recurse -Force -ErrorAction SilentlyContinue }
+    $null = New-Item -ItemType Directory -Path $SourceDir -Force
+    $esc = { param($v) [Security.SecurityElement]::Escape([string]$v) }
+    $xml = @"
+<Configuration>
+  <Add SourcePath="$(& $esc $SourceDir)" OfficeClientEdition="$Arch" Channel="$(& $esc $Channel)">
+    <Product ID="$(& $esc $Product)">
+      <Language ID="$(& $esc $Lang)" />
+    </Product>
+  </Add>
+  <Logging Level="Standard" Path="$(& $esc $WorkDir)" />
+</Configuration>
+"@
+    $cfg = Join-Path $WorkDir 'download.xml'
+    Save-OdtXml -Xml $xml -Path $cfg
+    Write-Log "Download di $Product in $SourceDir (diversi GB, puo' richiedere 10-40 minuti)..." 'STEP'
+    $code = Invoke-Odt -SetupPath $SetupPath -ConfigPath $cfg -Mode 'download'
+    Write-Log "Download ODT terminato con exit code $code."
+    if ($code -ne 0) { Save-OdtLogs; return $false }
+    Set-Content -LiteralPath (Join-Path $SourceDir 'download.ok') -Value "$Product $Channel x$Arch $Lang $(Get-Date -Format s)" -Encoding ASCII
+    if (-not (Test-SourceComplete -Dir $SourceDir)) {
+        Remove-Item -LiteralPath (Join-Path $SourceDir 'download.ok') -Force -ErrorAction SilentlyContinue
+        Write-Log 'Download terminato ma la copia locale risulta incompleta.' 'ERRORE'
+        Save-OdtLogs
+        return $false
+    }
+    Write-Log 'Copia locale di Office scaricata e verificata.' 'OK'
+    return $true
 }
 
 function Save-OdtLogs {
@@ -652,25 +747,10 @@ function Invoke-Audit {
     Set-NinjaField -Name $CustomField -Value (($summary -join ' / ') + " - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
 }
 
-function Invoke-RemoveKey {
-    Write-Log '--- RIMOZIONE CHIAVE OFFICE ---' 'STEP'
-    if ([string]::IsNullOrWhiteSpace($Last5)) { Stop-Script 3 "Specifica 'ultimeCinqueCifre' (5 caratteri) oppure TUTTE." }
-    $all = ($Last5 -ieq 'TUTTE')
-    if (-not $all -and $Last5 -notmatch '^[A-Za-z0-9]{5}$') { Stop-Script 3 "Valore 'ultimeCinqueCifre' non valido: '$Last5' (servono 5 caratteri alfanumerici o TUTTE)." }
-
-    $lic = Get-OfficeLicense
-    if ($lic.Count -eq 0) {
-        Write-Log 'Nessuna chiave Office presente sul PC: niente da rimuovere.' 'OK'
-        return
-    }
-    if ($all) { $targets = @($lic) } else { $targets = @($lic | Where-Object { $_.Ultime5 -ieq $Last5 }) }
-    if ($targets.Count -eq 0) {
-        Write-Log "Chiavi Office presenti: $((@($lic | ForEach-Object { $_.Ultime5 })) -join ', ')"
-        Stop-Script 10 "La chiave '$Last5' non e' installata su questo PC. Verifica i 5 caratteri (vedi elenco sopra)."
-    }
-
+function Remove-OfficeKeyTarget {
+    param([object[]]$Targets)
     $ospp = $null
-    foreach ($t in $targets) {
+    foreach ($t in $Targets) {
         Write-Log "Rimozione chiave $($t.Ultime5) [$($t.Nome)] tramite $($t.Fonte)..."
         if ($Simula) { Write-Log "[SIMULAZIONE] Rimuoverei la chiave $($t.Ultime5)." 'SIM'; continue }
         try {
@@ -698,15 +778,36 @@ function Invoke-RemoveKey {
     Start-Sleep -Seconds 3
 
     $after = Get-OfficeLicense
-    $still = @($after | Where-Object { $k = $_.Ultime5; @($targets | Where-Object { $_.Ultime5 -ieq $k }).Count -gt 0 })
+    $still = @($after | Where-Object { $k = $_.Ultime5; @($Targets | Where-Object { $_.Ultime5 -ieq $k }).Count -gt 0 })
     if ($still.Count -gt 0) {
         Stop-Script 11 "Verifica fallita: chiavi ancora presenti: $((@($still | ForEach-Object { $_.Ultime5 })) -join ', ')."
     }
-    Write-Log "Chiave/i rimossa/e e verificata/e: $((@($targets | ForEach-Object { $_.Ultime5 })) -join ', ')." 'OK'
+    Write-Log "Chiave/i rimossa/e e verificata/e: $((@($Targets | ForEach-Object { $_.Ultime5 })) -join ', ')." 'OK'
+}
+
+function Invoke-RemoveKey {
+    Write-Log '--- RIMOZIONE CHIAVE OFFICE ---' 'STEP'
+    if ([string]::IsNullOrWhiteSpace($Last5)) { Stop-Script 3 "Specifica 'ultimeCinqueCifre' (5 caratteri) oppure TUTTE." }
+    $all = ($Last5 -ieq 'TUTTE')
+    if (-not $all -and $Last5 -notmatch '^[A-Za-z0-9]{5}$') { Stop-Script 3 "Valore 'ultimeCinqueCifre' non valido: '$Last5' (servono 5 caratteri alfanumerici o TUTTE)." }
+
+    $lic = Get-OfficeLicense
+    if ($lic.Count -eq 0) {
+        Write-Log 'Nessuna chiave Office presente sul PC: niente da rimuovere.' 'OK'
+        return
+    }
+    if ($all) { $targets = @($lic) } else { $targets = @($lic | Where-Object { $_.Ultime5 -ieq $Last5 }) }
+    if ($targets.Count -eq 0) {
+        Write-Log "Chiavi Office presenti: $((@($lic | ForEach-Object { $_.Ultime5 })) -join ', ')"
+        Stop-Script 10 "La chiave '$Last5' non e' installata su questo PC. Verifica i 5 caratteri (vedi elenco sopra)."
+    }
+
+    Remove-OfficeKeyTarget -Targets $targets
     Write-Log 'Nota: la rimozione locale non notifica Microsoft. Per le licenze retail legate a un account Microsoft, la disponibilita'' su un altro PC dipende dalle regole di attivazione Microsoft.'
 }
 
 function Invoke-Uninstall {
+    param([string]$SetupPath)
     Write-Log '--- DISINSTALLAZIONE OFFICE CLICK-TO-RUN ---' 'STEP'
     $c2r = Get-OfficeC2R
     $msi = Get-OfficeMsi
@@ -738,8 +839,10 @@ function Invoke-Uninstall {
         return 0
     }
 
-    $setup = Get-OdtSetup
+    $setup = $SetupPath
+    if (-not $setup) { $setup = Get-OdtSetup }
     if (-not $setup) { Stop-Script 4 'Impossibile ottenere un Office Deployment Tool valido e firmato. Imposta la variabile urlOdt con un link aggiornato.' }
+    $null = New-Item -ItemType Directory -Path $WorkDir -Force
     $cfg = Join-Path $WorkDir 'remove.xml'
     Save-OdtXml -Xml $xml -Path $cfg
 
@@ -755,7 +858,7 @@ function Invoke-Uninstall {
     $after = Get-OfficeC2R
     $leftProducts = ($after -and $after.Prodotti.Count -gt 0)
     $leftFiles = Test-OfficeBinariesPresent
-    Remove-WorkDir
+    if (-not $SetupPath) { Remove-WorkDir }
     if ($leftProducts) { Stop-Script 6 "Prodotti ancora registrati dopo la disinstallazione: $($after.Prodotti -join ', ')." }
     if ($leftFiles -or $code -eq 3010) {
         Write-Log 'Prodotti rimossi ma alcuni file restano su disco o il setup chiede un riavvio.' 'WARN'
@@ -766,6 +869,7 @@ function Invoke-Uninstall {
 }
 
 function Invoke-Install {
+    param([string]$SetupPath, [string]$SourceDir, [string]$InstallLanguage = $Language, [switch]$SkipChecks)
     Write-Log '--- INSTALLAZIONE OFFICE ---' 'STEP'
     Write-Log "Prodotto: $Product | Canale: $Channel | Lingua: $Language | Architettura: $Arch bit | App escluse: $(if ($ExcludeApps.Count) { $ExcludeApps -join ', ' } else { '(nessuna)' }) | Product key: $(Get-MaskedKey $ProductKey)"
     if ($Product -match '2019|2021') {
@@ -791,15 +895,27 @@ function Invoke-Install {
         Write-Log "Presenti Office MSI ($($msi.Count)): possono bloccare l'installazione. Valuta 'rimuoviMsi'." 'WARN'
     }
 
-    $drive = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID = '$($env:SystemDrive)'"
-    $freeGb = [math]::Round($drive.FreeSpace / 1GB, 1)
-    if ($freeGb -lt 6) { Stop-Script 9 "Spazio libero insufficiente su $($env:SystemDrive): $freeGb GB (minimo consigliato 6 GB)." }
-    Write-Log "Spazio libero su $($env:SystemDrive): $freeGb GB."
+    # Se non e' stata passata una copia locale, riusa quella eventualmente lasciata da un Migra interrotto da riavvio
+    if (-not $SourceDir) {
+        $candidate = Get-SourceDir -Lang (Get-DownloadLanguage)
+        if (Test-SourceComplete -Dir $candidate) {
+            Write-Log "Trovata copia locale completa di $Product`: installo da $candidate senza riscaricare." 'OK'
+            $SourceDir = $candidate
+            $InstallLanguage = Get-DownloadLanguage
+        }
+    }
 
-    if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 'Installazione annullata: chiudere le app Office o abilitare chiudiAppOffice.' }
+    if (-not $SkipChecks) {
+        $freeGb = Get-FreeSpaceGb
+        $minGb = if ($SourceDir) { 4 } else { 6 }
+        if ($freeGb -lt $minGb) { Stop-Script 9 "Spazio libero insufficiente su $($env:SystemDrive): $freeGb GB (minimo consigliato $minGb GB)." }
+        Write-Log "Spazio libero su $($env:SystemDrive): $freeGb GB."
+        if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 'Installazione annullata: chiudere le app Office o abilitare chiudiAppOffice.' }
+    }
 
     $esc = { param($v) [Security.SecurityElement]::Escape([string]$v) }
     $addAttr = "OfficeClientEdition=`"$Arch`" Channel=`"$(& $esc $Channel)`""
+    if ($SourceDir) { $addAttr = "SourcePath=`"$(& $esc $SourceDir)`" " + $addAttr }
     if ($migrateArch) { $addAttr += ' MigrateArch="TRUE"' }
     $pidAttr = ''
     if ($ProductKey) { $pidAttr = " PIDKEY=`"$(& $esc $ProductKey)`"" }
@@ -811,11 +927,11 @@ function Invoke-Install {
 <Configuration>
   <Add $addAttr>
     <Product ID="$(& $esc $Product)"$pidAttr>
-      <Language ID="$(& $esc $Language)" />
+      <Language ID="$(& $esc $InstallLanguage)" />
 $excludeXml
     </Product>
   </Add>$removeMsiXml
-  <Updates Enabled="TRUE" />
+  <Updates Enabled="TRUE" Channel="$(& $esc $Channel)" />
   <Display Level="None" AcceptEULA="TRUE" />
   <Property Name="FORCEAPPSHUTDOWN" Value="$forceValue" />
   <Property Name="AUTOACTIVATE" Value="$autoActivate" />
@@ -831,13 +947,16 @@ $excludeXml
         return 0
     }
 
-    $setup = Get-OdtSetup
+    $setup = $SetupPath
+    if (-not $setup) { $setup = Get-OdtSetup }
     if (-not $setup) { Stop-Script 4 'Impossibile ottenere un Office Deployment Tool valido e firmato. Imposta la variabile urlOdt con un link aggiornato.' }
+    $null = New-Item -ItemType Directory -Path $WorkDir -Force
     $cfg = Join-Path $WorkDir 'install.xml'
     Save-OdtXml -Xml $xml -Path $cfg
     foreach ($l in ($xmlForLog -split "`r?`n")) { if ($l.Trim()) { Write-Log "    $l" } }
 
-    Write-Log 'Download e installazione in corso (diversi GB, puo'' richiedere 10-40 minuti)...' 'STEP'
+    if ($SourceDir) { Write-Log "Installazione dalla copia locale $SourceDir in corso..." 'STEP' }
+    else { Write-Log 'Download e installazione in corso (diversi GB, puo'' richiedere 10-40 minuti)...' 'STEP' }
     $code = Invoke-Odt -SetupPath $setup -ConfigPath $cfg
     Write-Log "ODT terminato con exit code $code."
     Save-OdtLogs
@@ -845,14 +964,17 @@ $excludeXml
     Remove-WorkDir
 
     if ($code -ne 0 -and $code -ne 3010) {
+        if ($SourceDir) { Write-Log "La copia locale resta in $SourceDir: rilanciando Migra (o Installa) verra' riusata." 'WARN' }
         Stop-Script 5 "Installazione fallita (exit $code). Consulta i log ODT in $LogDir."
     }
 
     Start-Sleep -Seconds 5
     $after = Get-OfficeC2R
     if (-not $after -or -not ($after.Prodotti -contains $Product)) {
+        if ($SourceDir) { Write-Log "La copia locale resta in $SourceDir: rilanciando Migra (o Installa) verra' riusata." 'WARN' }
         Stop-Script 6 "Setup terminato ma $Product non risulta registrato. Consulta i log ODT in $LogDir."
     }
+    if ($SourceDir) { Remove-SourceDir -Dir $SourceDir }
     if (-not (Test-OfficeBinariesPresent)) {
         Write-Log 'Prodotto registrato ma eseguibili principali non trovati (possibile per prodotti senza Word/Excel, es. Visio/Project).' 'WARN'
     }
@@ -862,6 +984,88 @@ $excludeXml
     }
     if ($code -eq 3010) { return 3010 }
     return 0
+}
+
+function Invoke-Migrate {
+    # Ordine pensato per non lasciare mai il PC senza Office per un problema prevedibile:
+    #   1. controlli in sola lettura  2. ODT firmato  3. download completo del nuovo Office in locale
+    #   4. SOLO ORA: disinstallazione e installazione dalla copia locale, poi rimozione della vecchia chiave.
+    Write-Log '=== MIGRAZIONE: fase 1/4 - controlli preliminari (nessuna modifica) ===' 'STEP'
+    $c2r = Get-OfficeC2R
+    $installed = @()
+    if ($c2r) { $installed = @($c2r.Prodotti) }
+    if ($installed.Count -eq 1 -and $installed[0] -ieq $Product) {
+        Write-Log "$Product e' gia' l'unico prodotto installato: migrazione gia' completata, nessuna azione." 'OK'
+        return 0
+    }
+    if ($installed.Count -gt 0) { Write-Log "Da sostituire: $($installed -join ', ') -> $Product" }
+    else { Write-Log "Nessun Office Click-to-Run presente: verra' solo installato $Product." 'WARN' }
+
+    # Le chiavi da rimuovere vengono "congelate" adesso: cosi' TUTTE non potra' mai colpire la chiave del nuovo Office.
+    $oldKeys = @()
+    if ($Last5) {
+        if ($Last5 -ine 'TUTTE' -and $Last5 -notmatch '^[A-Za-z0-9]{5}$') { Stop-Script 3 "Valore 'ultimeCinqueCifre' non valido: '$Last5'." }
+        $lic = Get-OfficeLicense
+        if ($Last5 -ieq 'TUTTE') { $oldKeys = @($lic | ForEach-Object { $_.Ultime5 }) }
+        elseif (@($lic | Where-Object { $_.Ultime5 -ieq $Last5 }).Count -gt 0) { $oldKeys = @($Last5) }
+        elseif ($lic.Count -gt 0) {
+            Write-Log "Chiavi Office presenti: $((@($lic | ForEach-Object { $_.Ultime5 })) -join ', ')"
+            Stop-Script 10 "La chiave '$Last5' non e' installata su questo PC. Migrazione annullata, nulla e' stato modificato."
+        }
+        if ($oldKeys.Count -gt 0) { Write-Log "Chiavi da rimuovere a migrazione completata: $($oldKeys -join ', ')" }
+        else { Write-Log 'Nessuna chiave Office presente: nulla da rimuovere a fine migrazione.' }
+    }
+    else { Write-Log 'ultimeCinqueCifre vuoto: la vecchia chiave non verra'' rimossa.' 'WARN' }
+
+    $freeGb = Get-FreeSpaceGb
+    if ($freeGb -lt 10) { Stop-Script 9 "Spazio libero insufficiente su $($env:SystemDrive): $freeGb GB (per Migra servono almeno 10 GB: copia locale + installazione). Nulla e' stato modificato." }
+    Write-Log "Spazio libero su $($env:SystemDrive): $freeGb GB." 'OK'
+
+    if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 'Migrazione annullata: chiudere le app Office o abilitare chiudiAppOffice. Nulla e'' stato modificato.' }
+
+    $msi = Get-OfficeMsi
+    if ($msi.Count -gt 0 -and -not $RemoveMsiFlag) { Write-Log "Presenti Office MSI ($($msi.Count)): valuta 'rimuoviMsi'." 'WARN' }
+
+    Write-Log '=== MIGRAZIONE: fase 2/4 - Office Deployment Tool ===' 'STEP'
+    $setup = Get-OdtSetup
+    if (-not $setup) { Stop-Script 4 'ODT non ottenibile o non firmato. Migrazione annullata, nulla e'' stato modificato.' }
+
+    $lang = Get-DownloadLanguage
+    $sourceDir = Get-SourceDir -Lang $lang
+    Write-Log '=== MIGRAZIONE: fase 3/4 - download del nuovo Office in locale ===' 'STEP'
+    if ($Simula) {
+        Write-Log "[SIMULAZIONE] Scaricherei $Product ($Channel, x$Arch, $lang) in $sourceDir." 'SIM'
+        Write-Log '[SIMULAZIONE] ODT verificato e raggiungibile: il download reale non viene eseguito.' 'SIM'
+    }
+    else {
+        if (-not (Invoke-OfficeDownload -SetupPath $setup -SourceDir $sourceDir -Lang $lang)) {
+            Remove-SourceDir -Dir $sourceDir
+            Remove-WorkDir
+            Stop-Script 5 "Download del nuovo Office fallito. Migrazione annullata: l'Office attuale NON e' stato toccato."
+        }
+    }
+
+    Write-Log '=== MIGRAZIONE: fase 4/4 - sostituzione ===' 'STEP'
+    $u = Invoke-Uninstall -SetupPath $setup
+    if ($u -eq 3010 -and -not $Simula) {
+        Remove-WorkDir
+        Stop-Script 3010 "Vecchio Office rimosso ma serve un riavvio. Dopo il riavvio rilancia Migra con le stesse variabili: usera' la copia locale in $sourceDir senza riscaricare e completera' installazione e rimozione chiave."
+    }
+    if ($Simula) {
+        Write-Log "[SIMULAZIONE] Installerei dalla copia locale $sourceDir con questa configurazione:" 'SIM'
+    }
+    $result = Invoke-Install -SetupPath $setup -SourceDir $sourceDir -InstallLanguage $lang -SkipChecks
+    Remove-WorkDir
+
+    # Rimozione della vecchia chiave SOLO a installazione riuscita: se qualcosa fallisce prima,
+    # il vecchio Office (se ancora presente) resta con la sua licenza.
+    if ($oldKeys.Count -gt 0) {
+        Write-Log '--- RIMOZIONE VECCHIA CHIAVE ---' 'STEP'
+        $targets = @(Get-OfficeLicense | Where-Object { $oldKeys -contains $_.Ultime5 })
+        if ($targets.Count -eq 0) { Write-Log "Le chiavi $($oldKeys -join ', ') non sono piu' presenti (rimosse con la disinstallazione)." 'OK' }
+        else { Remove-OfficeKeyTarget -Targets $targets }
+    }
+    return $result
 }
 
 # ==========================================================================================
@@ -969,14 +1173,7 @@ try {
         'RimuoviChiave' { Invoke-RemoveKey }
         'Disinstalla'   { $exitCode = Invoke-Uninstall }
         'Installa'      { $exitCode = Invoke-Install }
-        'Migra'         {
-            if ($Last5) { Invoke-RemoveKey } else { Write-Log 'Migra: ultimeCinqueCifre vuoto, salto la rimozione della chiave.' 'WARN' }
-            $u = Invoke-Uninstall
-            if ($u -eq 3010 -and -not $Simula) {
-                Stop-Script 3010 'Disinstallazione completata ma serve un riavvio prima di installare. Dopo il riavvio esegui l''azione Installa.'
-            }
-            $exitCode = Invoke-Install
-        }
+        'Migra'         { $exitCode = Invoke-Migrate }
     }
 
     if ($exitCode -eq 3010) { Stop-Script 3010 'Operazione completata: e'' necessario un riavvio (lo script non riavvia mai il PC).' }

@@ -35,7 +35,7 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 | 🔑 **Rimozione chiave** | Rimuove una chiave specifica (ultimi 5 caratteri) o **TUTTE**, poi verifica che sia sparita davvero |
 | 🧹 **Disinstallazione** | Rimuove tutti i prodotti Click-to-Run tramite ODT, segnala eventuali Office MSI rimasti |
 | 📦 **Installazione** | Qualsiasi Product ID supportato da ODT, lingua, architettura, app escluse, product key opzionale |
-| 🔁 **Migrazione** | Rimozione chiave → disinstallazione → installazione, in un'unica esecuzione |
+| 🔁 **Migrazione** | Sostituisce il vecchio Office con il nuovo in un'unica esecuzione, scaricando prima il nuovo: se qualcosa va storto prima della sostituzione, il PC non resta senza Office |
 | 🧪 **Simulazione** | Mostra cosa farebbe (incluso l'XML di ODT) senza modificare nulla |
 | 🏷️ **Custom Field** | Scrive il riepilogo delle licenze in un campo personalizzato NinjaOne |
 
@@ -104,7 +104,23 @@ ODT con `<Remove All="TRUE" />`. Rimuove **solo Office Click-to-Run**: le instal
 Genera la configurazione ODT, la convalida e la esegue. Se il prodotto è già presente, non fa nulla. Se trova un'architettura diversa già installata, abilita `MigrateArch`. Senza product key, l'utente attiva al primo avvio con l'account Microsoft associato alla licenza.
 
 ### Migra
-`RimuoviChiave` (se `ultimeCinqueCifre` è valorizzata) → `Disinstalla` → `Installa`. Se la disinstallazione richiede un riavvio, si ferma con `3010`: dopo il riavvio basta lanciare `Installa`.
+Sostituisce l'Office installato con quello indicato in `prodottoOffice`, in un ordine pensato per **non lasciare mai il PC senza Office** per un problema prevedibile:
+
+| Fase | Cosa fa | Se fallisce |
+|---|---|---|
+| 1. Controlli | Verifica la chiave indicata, almeno **10 GB** liberi, app Office chiuse. Nessuna modifica | Si ferma, nulla è stato toccato |
+| 2. ODT | Scarica l'Office Deployment Tool e ne verifica la firma Microsoft | Si ferma, nulla è stato toccato |
+| 3. Download | Scarica **tutto** il nuovo Office in `C:\ProgramData\OfficeManager\Source` | Si ferma, **il vecchio Office resta intatto** |
+| 4. Sostituzione | Disinstalla il vecchio Office e installa il nuovo **dalla copia locale**, senza dipendere dalla rete | La copia locale viene conservata: basta rilanciare `Migra` |
+| 5. Chiave | Solo a installazione riuscita, rimuove la vecchia chiave (`ultimeCinqueCifre`) | Codice `11` |
+
+- Le chiavi da rimuovere vengono fissate nella fase 1: con `TUTTE`, la chiave del nuovo Office non viene mai toccata.
+- Se la disinstallazione richiede un riavvio, lo script si ferma con `3010`: dopo il riavvio basta **rilanciare `Migra` con le stesse variabili**, che riusa la copia locale senza riscaricare.
+- Se il nuovo prodotto è già l'unico installato, non fa nulla.
+- La copia locale viene eliminata a installazione riuscita, e comunque dopo 7 giorni.
+- Con `simulazione` mostra tutte le fasi e verifica anche che ODT sia scaricabile, ma non scarica Office.
+
+**Cosa non fa:** non converte le licenze (una licenza 2019 resta 2019, per il 2024 ne serve una nuova) e non sposta dati: documenti e impostazioni restano nel profilo utente, perché la disinstallazione di Office non li cancella.
 
 ## Product ID e canali
 
@@ -158,7 +174,7 @@ I parametri da riga di comando hanno la precedenza sulle variabili d'ambiente.
 | `6` | Verifica post-operazione fallita |
 | `7` | Un'altra esecuzione è già in corso |
 | `8` | App Office aperte e chiusura forzata non autorizzata |
-| `9` | Spazio su disco insufficiente (< 6 GB) |
+| `9` | Spazio su disco insufficiente (< 6 GB per Installa, < 10 GB per Migra) |
 | `10` | Chiave indicata non trovata |
 | `11` | Rimozione della chiave fallita |
 | `3010` | Completato, riavvio necessario |
@@ -170,6 +186,7 @@ In NinjaOne puoi usare questi codici nelle condizioni e negli automatismi, ad es
 - Script: `C:\ProgramData\OfficeManager\Logs\Office-Manager_AAAAMMGG_HHMMSS.log` (vengono conservati gli ultimi 30)
 - ODT: `C:\ProgramData\OfficeManager\Logs\ODT_AAAAMMGG_HHMMSS\`
 - Cache ODT: `C:\ProgramData\OfficeManager\ODT\setup.exe`
+- Copia locale di Office (solo Migra): `C:\ProgramData\OfficeManager\Source\` (eliminata a installazione riuscita o dopo 7 giorni)
 
 L'output compare anche nel registro attività di NinjaOne.
 

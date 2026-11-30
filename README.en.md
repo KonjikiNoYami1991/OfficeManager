@@ -37,7 +37,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 | 🔑 **Key removal** | Removes a specific key (last 5 characters) or **ALL** of them (`TUTTE`), then verifies it is really gone |
 | 🧹 **Uninstall** | Removes every Click-to-Run product via ODT and reports any leftover MSI Office |
 | 📦 **Install** | Any ODT-supported Product ID, language, architecture, excluded apps, optional product key |
-| 🔁 **Migration** | Key removal → uninstall → install, in a single run |
+| 🔁 **Migration** | Replaces the old Office with the new one in a single run, downloading the new one first: if anything fails before the swap, the PC is never left without Office |
 | 🧪 **Dry run** | Shows what it would do (including the ODT XML) without changing anything |
 | 🏷️ **Custom Field** | Writes the license summary to a NinjaOne custom field |
 
@@ -106,7 +106,23 @@ ODT with `<Remove All="TRUE" />`. It removes **Click-to-Run Office only**: MSI i
 Builds the ODT configuration, validates it and runs it. If the product is already installed, it does nothing. If a different architecture is already installed, it enables `MigrateArch`. Without a product key, the user activates at first launch with the Microsoft account the license belongs to.
 
 ### Migra (migrate)
-`RimuoviChiave` (if `ultimeCinqueCifre` is set) → `Disinstalla` → `Installa`. If the uninstall needs a restart, it stops with `3010`: after rebooting, just run `Installa`.
+Replaces the installed Office with the one set in `prodottoOffice`, in an order designed to **never leave the PC without Office** because of a foreseeable problem:
+
+| Phase | What it does | If it fails |
+|---|---|---|
+| 1. Checks | Verifies the given key, at least **10 GB** free, Office apps closed. No changes | Stops, nothing was touched |
+| 2. ODT | Downloads the Office Deployment Tool and verifies its Microsoft signature | Stops, nothing was touched |
+| 3. Download | Downloads the **whole** new Office to `C:\ProgramData\OfficeManager\Source` | Stops, **the old Office is left intact** |
+| 4. Swap | Uninstalls the old Office and installs the new one **from the local copy**, without relying on the network | The local copy is kept: just run `Migra` again |
+| 5. Key | Only after a successful install, removes the old key (`ultimeCinqueCifre`) | Exit code `11` |
+
+- The keys to remove are fixed in phase 1: with `TUTTE`, the new Office's key is never touched.
+- If the uninstall needs a restart, the script stops with `3010`: after rebooting, just **run `Migra` again with the same variables**; it reuses the local copy without downloading again.
+- If the new product is already the only one installed, it does nothing.
+- The local copy is deleted after a successful install, and in any case after 7 days.
+- With `simulazione` it shows every phase and also checks that ODT can be downloaded, but does not download Office.
+
+**What it doesn't do:** it doesn't convert licenses (a 2019 license stays 2019; 2024 needs a new one) and it doesn't move data: documents and settings stay in the user profile, because uninstalling Office doesn't delete them.
 
 ## Product IDs and channels
 
@@ -160,7 +176,7 @@ Command-line parameters take precedence over environment variables.
 | `6` | Post-operation check failed |
 | `7` | Another run is already in progress |
 | `8` | Office apps are open and forced shutdown was not allowed |
-| `9` | Not enough disk space (< 6 GB) |
+| `9` | Not enough disk space (< 6 GB for Installa, < 10 GB for Migra) |
 | `10` | Requested key not found |
 | `11` | Key removal failed |
 | `3010` | Completed, restart required |
@@ -172,6 +188,7 @@ In NinjaOne you can use these codes in conditions and automations, for example a
 - Script: `C:\ProgramData\OfficeManager\Logs\Office-Manager_YYYYMMDD_HHMMSS.log` (the last 30 are kept)
 - ODT: `C:\ProgramData\OfficeManager\Logs\ODT_YYYYMMDD_HHMMSS\`
 - ODT cache: `C:\ProgramData\OfficeManager\ODT\setup.exe`
+- Local Office copy (Migra only): `C:\ProgramData\OfficeManager\Source\` (deleted after a successful install or after 7 days)
 
 The output also shows up in the NinjaOne activity log.
 
