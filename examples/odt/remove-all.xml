@@ -1,0 +1,13 @@
+<!--
+  Rimozione di tutti i prodotti Office Click-to-Run (non rimuove Office MSI)
+  Removal of all Click-to-Run Office products (does not remove MSI Office)
+  Equivalente a: Office-Manager.ps1 -Azione Disinstalla
+  Uso manuale / manual use:  setup.exe /configure remove-all.xml
+  FORCEAPPSHUTDOWN=TRUE chiude le app aperte (possibile perdita di dati) / closes open apps (possible data loss)
+-->
+<Configuration>
+  <Remove All="TRUE" />
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="FALSE" />
+  <Logging Level="Standard" Path="%temp%" />
+</Configuration>

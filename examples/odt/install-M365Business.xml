@@ -1,0 +1,18 @@
+<!--
+  Microsoft 365 Apps for business - 64 bit - lingua del sistema operativo - Monthly Enterprise Channel
+  Equivalente a: Office-Manager.ps1 -Azione Installa -ProdottoOffice O365BusinessRetail -CanaleAggiornamento MonthlyEnterprise -Lingua MatchOS
+  Uso manuale / manual use:  setup.exe /configure install-M365Business.xml
+-->
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="MonthlyEnterprise">
+    <Product ID="O365BusinessRetail">
+      <Language ID="MatchOS" />
+      <ExcludeApp ID="Lync" />
+    </Product>
+  </Add>
+  <Updates Enabled="TRUE" />
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="FALSE" />
+  <Property Name="AUTOACTIVATE" Value="0" />
+  <Logging Level="Standard" Path="%temp%" />
+</Configuration>

@@ -59,7 +59,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  2.0.0
+    Versione:  2.0.1
     Data:      2026-11-30
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -80,6 +80,9 @@
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      2.0.1 - 2026-11-30
+        Aggiunto:   riga di log con tutte le impostazioni lette (product key mascherata), per verificare
+                    le variabili di script NinjaOne.
       2.0.0 - 2026-11-30
         Modificato: i 4 script separati (Recupera licenza, Disattiva licenza, Disinstalla, Installa)
                     sono stati fusi in un unico script pilotato da variabili NinjaOne.
@@ -123,7 +126,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '2.0.0'
+$ScriptVersion = '2.0.1'
 $ScriptDate    = '2026-11-30'
 
 # ==========================================================================================
@@ -951,6 +954,10 @@ try {
     }
 
     Write-Log "Azione: $Action$(if ($Simula) { ' (SIMULAZIONE: nessuna modifica verra'' applicata)' })" 'STEP'
+
+    Write-Log ("Impostazioni: prodotto=$Product canale=$Channel lingua=$Language arch=$Arch escluse=$($ExcludeApps -join ',') " +
+               "ultimeCinqueCifre=$(if ($Last5) { $Last5 } else { '-' }) chiave=$(Get-MaskedKey $ProductKey) chiudiApp=$ForzaChiusura " +
+               "rimuoviMsi=$RemoveMsiFlag campo=$(if ($CustomField) { $CustomField } else { '-' }) urlOdt=$(if ($OdtUrlCustom) { 'personalizzato' } else { '-' })")
 
     $pending = Test-PendingReboot
     if ($pending.Count -gt 0) { Write-Log "Riavvio di Windows in sospeso ($($pending -join ', ')): puo' interferire con installazione/disinstallazione." 'WARN' }

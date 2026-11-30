@@ -1,0 +1,19 @@
+<!--
+  Office Home & Business 2024 (retail) - 64 bit - Italiano
+  Equivalente a: Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2024Retail
+  Uso manuale / manual use:  setup.exe /configure install-HomeBusiness2024Retail.xml
+-->
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="Current">
+    <Product ID="HomeBusiness2024Retail">
+      <Language ID="it-it" />
+      <ExcludeApp ID="OneDrive" />
+      <ExcludeApp ID="Lync" />
+    </Product>
+  </Add>
+  <Updates Enabled="TRUE" />
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="FALSE" />
+  <Property Name="AUTOACTIVATE" Value="0" />
+  <Logging Level="Standard" Path="%temp%" />
+</Configuration>

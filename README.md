@@ -1,5 +1,7 @@
 # Office Manager per NinjaOne RMM
 
+🌐 [English](README.en.md) · **Italiano**
+
 Un unico script PowerShell per gestire **Microsoft Office Click-to-Run** sugli endpoint Windows tramite **NinjaOne RMM**: audit di hardware e licenze, rimozione della product key, disinstallazione, installazione e migrazione (es. Office 2019 → Office 2024).
 
 Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microsoft 365 Apps**, non solo con Office 2019 Home & Business.
@@ -20,6 +22,7 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 - [Log](#log)
 - [Sicurezza](#sicurezza)
 - [Limiti noti](#limiti-noti)
+- [Esempi](#esempi)
 - [Fonti](#fonti)
 
 ---
@@ -182,6 +185,10 @@ L'output compare anche nel registro attività di NinjaOne.
 - La disinstallazione **non rimuove Office MSI**: usa `rimuoviMsi` durante un'installazione o l'apposito strumento Microsoft.
 - Lo scraping della pagina del Download Center può smettere di funzionare se Microsoft cambia la pagina: in quel caso lo script passa automaticamente alle fonti successive e alla cache. Se necessario, valorizza `urlOdt`.
 - I nomi delle variabili d'ambiente generati da NinjaOne vanno verificati alla prima configurazione: un test con `Azione = Audit` e `Simulazione` attiva basta per controllare.
+
+## Esempi
+
+Nella cartella [`examples/`](examples/) trovi la definizione completa delle variabili di script NinjaOne (nome, tipo, opzioni, predefinito), esempi da riga di comando e i file XML di ODT equivalenti a quelli generati dallo script, utili anche per installazioni manuali.
 
 ## Fonti
 

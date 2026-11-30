@@ -1,0 +1,56 @@
+# Riga di comando · Command line
+
+🇮🇹 Da un prompt PowerShell **come amministratore**, nella cartella dello script. Se i criteri di esecuzione bloccano lo script, avvialo così:
+🇬🇧 From an **elevated** PowerShell prompt, in the script's folder. If the execution policy blocks the script, start it like this:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Office-Manager.ps1 -Azione Audit
+```
+
+## Audit
+
+```powershell
+.\Office-Manager.ps1 -Azione Audit
+```
+
+## 🇮🇹 Rimozione chiave in simulazione · 🇬🇧 Key removal, dry run
+
+```powershell
+.\Office-Manager.ps1 -Azione RimuoviChiave -UltimeCinqueCifre 7KXYZ -Simulazione
+```
+
+## 🇮🇹 Rimozione di tutte le chiavi Office · 🇬🇧 Remove all Office keys
+
+```powershell
+.\Office-Manager.ps1 -Azione RimuoviChiave -UltimeCinqueCifre TUTTE
+```
+
+## 🇮🇹 Migrazione a Office 2024 Home & Business · 🇬🇧 Migrate to Office 2024 Home & Business
+
+```powershell
+.\Office-Manager.ps1 -Azione Migra -UltimeCinqueCifre TUTTE -ProdottoOffice HomeBusiness2024Retail -ChiudiAppOffice
+```
+
+## Office LTSC 2024 Professional Plus
+
+```powershell
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice ProPlus2024Volume -Lingua it-it -RimuoviMsi
+```
+
+## Microsoft 365 Apps for business
+
+```powershell
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice O365BusinessRetail -CanaleAggiornamento MonthlyEnterprise -Lingua MatchOS
+```
+
+## 🇮🇹 Anteprima della configurazione ODT · 🇬🇧 Preview the ODT configuration
+
+```powershell
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2024Retail -Lingua en-us -AppEscluse "OneDrive,Lync,Groove" -Simulazione
+```
+
+## 🇮🇹 Leggere il codice di uscita · 🇬🇧 Read the exit code
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Office-Manager.ps1 -Azione Audit; $LASTEXITCODE
+```

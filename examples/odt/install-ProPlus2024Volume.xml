@@ -1,0 +1,21 @@
+<!--
+  Office LTSC Professional Plus 2024 (volume) - 64 bit - Italiano - rimuove le vecchie versioni MSI
+  Equivalente a: Office-Manager.ps1 -Azione Installa -ProdottoOffice ProPlus2024Volume -RimuoviMsi
+  Uso manuale / manual use:  setup.exe /configure install-ProPlus2024Volume.xml
+  Attivazione: metodo previsto dal contratto volume (KMS aziendale autorizzato o MAK).
+-->
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="PerpetualVL2024">
+    <Product ID="ProPlus2024Volume">
+      <Language ID="it-it" />
+      <ExcludeApp ID="OneDrive" />
+      <ExcludeApp ID="Lync" />
+    </Product>
+  </Add>
+  <RemoveMSI />
+  <Updates Enabled="TRUE" />
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="FALSE" />
+  <Property Name="AUTOACTIVATE" Value="0" />
+  <Logging Level="Standard" Path="%temp%" />
+</Configuration>
