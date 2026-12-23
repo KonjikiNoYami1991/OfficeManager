@@ -2,6 +2,7 @@
 <#
 .SYNOPSIS
     Interfaccia grafica di Office Manager: gestione completa di Microsoft Office con finestre e pulsanti.
+    Office Manager graphical interface: full Microsoft Office management with windows and buttons.
 
 .DESCRIPTION
     Finestra WPF per tecnici che lavorano direttamente sul PC. Non contiene la logica: ogni operazione viene
@@ -11,7 +12,13 @@
     Tre temi (Scuro, Chiaro, Intermedio) più "Segui Windows". Ogni operazione che modifica il PC chiede conferma
     e può essere prima simulata.
 
-    Avvio consigliato: doppio clic su Avvia-OfficeManager.bat (richiede i privilegi di amministratore).
+    Avvio consigliato: OfficeManager.exe, oppure doppio clic su Avvia-OfficeManager.bat (servono i privilegi di amministratore).
+
+    ENGLISH
+    WPF window for technicians working directly on the PC. It holds no logic: every operation is run by Office-Manager.ps1,
+    which must be in the same folder. Three themes, Italian and English (it follows Windows; change it in Settings).
+    Every operation that changes the PC asks for confirmation and can be simulated first.
+    Recommended start: OfficeManager.exe, or double-click Avvia-OfficeManager.bat (administrator privileges needed).
 
 .PARAMETER Selftest
     Carica finestra e temi, verifica controlli e contrasto dei colori, poi esce (0 = tutto bene).
@@ -19,11 +26,17 @@
 .PARAMETER Anteprima
     Cartella in cui salvare le immagini PNG di tutte le pagine in tutti i temi, con dati di esempio.
 
+.PARAMETER Lingua
+    it oppure en, solo per questo avvio. / it or en, for this run only.
+
+.PARAMETER Riapri
+    Uso interno: posizione della finestra quando si riapre dopo il cambio di lingua.
+
 .NOTES
     Nome:      Office-Manager-GUI.ps1
     Versione:  1.2.0
     Data:      2026-12-23
-    Requisiti: Windows 10/11, Windows PowerShell 5.1, Office-Manager.ps1 3.1.0 o successivo.
+    Requisiti: Windows 10/11, Windows PowerShell 5.1, Office-Manager.ps1 3.2.0 o successivo.
 
     CHANGELOG
       1.2.0 - 2026-12-23
