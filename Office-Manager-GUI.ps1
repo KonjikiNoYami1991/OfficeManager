@@ -303,9 +303,9 @@ $Xaml = @'
 
     <Style TargetType="TextBox">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Bg}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/><Setter Property="Padding" Value="9,8"/><Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/><Setter Property="Padding" Value="9,0"/><Setter Property="Height" Value="38"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7"><ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/></Border>
+        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7"><ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/></Border>
         <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource AccentText}"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -473,7 +473,7 @@ $Xaml = @'
       <DockPanel x:Name="PageLog" Margin="32,28,32,20" Visibility="Collapsed">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BtnCopyLog" Content="Copia"/><Button x:Name="BtnLogDir" Content="Apri cartella" Margin="10,0,0,0" ToolTip="Tutti i registri delle operazioni passate."/></StackPanel>
           <StackPanel><TextBlock Text="Registro" Style="{StaticResource H1}"/><TextBlock Text="Il dettaglio di ciò che è successo da quando hai aperto il programma." Style="{StaticResource Sub}"/></StackPanel></DockPanel>
-        <TextBox x:Name="LogBox" IsReadOnly="True" FontFamily="Consolas" FontSize="12.5" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Hidden" Background="{DynamicResource Surface}"/>
+        <TextBox x:Name="LogBox" IsReadOnly="True" FontFamily="Consolas" FontSize="12.5" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Hidden" Background="{DynamicResource Surface}" Height="Auto" Padding="12,10" VerticalContentAlignment="Stretch"/>
       </DockPanel>
 
       <ScrollViewer x:Name="PageSettings" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="32,28,32,16" MaxWidth="980">
@@ -520,27 +520,27 @@ foreach ($m in [regex]::Matches($Xaml, '(?<=\s)x:Name="([A-Za-z]{2,})"')) {
 # 4. DATI DEGLI ELENCHI
 # ==========================================================================================
 $Products = @(
-    @('Rileva', 'Lo stesso della licenza già presente sul PC')
-    @('O365BusinessRetail', 'Microsoft 365 Business')
-    @('O365ProPlusRetail', 'Microsoft 365 Enterprise')
-    @('O365HomePremRetail', 'Microsoft 365 Personal o Family')
-    @('Home2024Retail', 'Office Home 2024')
-    @('HomeBusiness2024Retail', 'Office Home & Business 2024')
-    @('ProPlus2024Volume', 'Office LTSC Professional Plus 2024 (volume)')
-    @('Standard2024Volume', 'Office LTSC Standard 2024 (volume)')
-    @('HomeStudent2021Retail', 'Office Home & Student 2021')
-    @('HomeBusiness2021Retail', 'Office Home & Business 2021')
-    @('ProPlus2021Retail', 'Office Professional Plus 2021')
-    @('ProPlus2021Volume', 'Office LTSC Professional Plus 2021 (volume)')
-    @('Standard2021Volume', 'Office LTSC Standard 2021 (volume)')
-    @('HomeBusiness2019Retail', 'Office Home & Business 2019')
-    @('ProPlus2019Volume', 'Office Professional Plus 2019 (volume)')
-    @('Standard2019Volume', 'Office Standard 2019 (volume)')
-    @('VisioProRetail', 'Visio in abbonamento')
-    @('VisioPro2024Volume', 'Visio LTSC Professional 2024 (volume)')
-    @('VisioStd2024Volume', 'Visio LTSC Standard 2024 (volume)')
-    @('ProjectProRetail', 'Project in abbonamento')
-    @('ProjectPro2024Volume', 'Project Professional 2024 (volume)')
+    @('Rileva', 'Lo stesso della licenza già presente sul PC'),
+    @('O365BusinessRetail', 'Microsoft 365 Business'),
+    @('O365ProPlusRetail', 'Microsoft 365 Enterprise'),
+    @('O365HomePremRetail', 'Microsoft 365 Personal o Family'),
+    @('Home2024Retail', 'Office Home 2024'),
+    @('HomeBusiness2024Retail', 'Office Home & Business 2024'),
+    @('ProPlus2024Volume', 'Office LTSC Professional Plus 2024 (volume)'),
+    @('Standard2024Volume', 'Office LTSC Standard 2024 (volume)'),
+    @('HomeStudent2021Retail', 'Office Home & Student 2021'),
+    @('HomeBusiness2021Retail', 'Office Home & Business 2021'),
+    @('ProPlus2021Retail', 'Office Professional Plus 2021'),
+    @('ProPlus2021Volume', 'Office LTSC Professional Plus 2021 (volume)'),
+    @('Standard2021Volume', 'Office LTSC Standard 2021 (volume)'),
+    @('HomeBusiness2019Retail', 'Office Home & Business 2019'),
+    @('ProPlus2019Volume', 'Office Professional Plus 2019 (volume)'),
+    @('Standard2019Volume', 'Office Standard 2019 (volume)'),
+    @('VisioProRetail', 'Visio in abbonamento'),
+    @('VisioPro2024Volume', 'Visio LTSC Professional 2024 (volume)'),
+    @('VisioStd2024Volume', 'Visio LTSC Standard 2024 (volume)'),
+    @('ProjectProRetail', 'Project in abbonamento'),
+    @('ProjectPro2024Volume', 'Project Professional 2024 (volume)'),
     @('ProjectStd2024Volume', 'Project Standard 2024 (volume)')
 )
 $Languages = @(@('it-it', 'Italiano'), @('en-us', 'Inglese (Stati Uniti)'), @('en-gb', 'Inglese (Regno Unito)'), @('de-de', 'Tedesco'), @('fr-fr', 'Francese'),
@@ -1099,6 +1099,9 @@ function Test-Interface {
     $UI.TxtKey.Text = 'aaaaabbbbbcccccdddddeeeee'
     if ($UI.TxtKey.Text -cne 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE') { $bad += "Formattazione chiave: $($UI.TxtKey.Text)" }
     $UI.TxtKey.Text = ''
+    foreach ($list in @($Products, $Languages, $Channels, $Apps, $CleanChoices)) {
+        foreach ($i in $list) { if ($i -is [string] -or $i.Count -ne 2) { $bad += "Elenco malformato vicino a: $i" } }
+    }
     foreach ($p in $PageNames) { if (-not $UI.ContainsKey("Page$p") -or -not $UI.ContainsKey("Nav$p")) { $bad += "Pagina mancante: $p" } }
     return $bad
 }
@@ -1130,6 +1133,7 @@ if ($TestMode) {
         $script:State = Get-SampleState
         Update-View
         Set-Status 'Ok' 'Pronto' 'Tutto letto.'
+        $UI.LogBox.Text = "[2026-12-23 09:30:00] [STEP  ] --- AUDIT: installazioni Office ---`r`n[2026-12-23 09:30:01] [OK    ] Click-to-Run: O365BusinessRetail, VisioPro2024Volume"
         if ($Anteprima) {
             $null = New-Item -ItemType Directory -Path $Anteprima -Force
             $Window.ShowInTaskbar = $false
