@@ -1,8 +1,8 @@
-# Office Manager for NinjaOne RMM
+# Office Manager
 
 🌐 **English** · [Italiano](README.md)
 
-A single PowerShell script to manage **Microsoft Office Click-to-Run** on Windows endpoints through **NinjaOne RMM**: hardware and license audit, product key removal, uninstall, install and migration (e.g. Office 2019 → Office 2024).
+The Swiss army knife for **Microsoft Office** on Windows: install, migration, licenses, updates, repair, languages, apps and cleanup. Use it from a [window](#graphical-interface), from the command line or through **NinjaOne RMM**.
 
 It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with **Microsoft 365 Apps**, not just Office 2019 Home & Business.
 
@@ -14,6 +14,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 ## Contents
 
+- [Graphical interface](#graphical-interface)
 - [Features](#features)
 - [Requirements](#requirements)
 - [NinjaOne setup](#ninjaone-setup)
@@ -31,6 +32,17 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 ---
 
+## Graphical interface
+
+To work directly on a PC without the command line (the interface is in Italian):
+
+1. download the repository (**Code → Download ZIP**) and extract it to a folder;
+2. double-click **`Avvia-OfficeManager.bat`** and accept the administrator prompt.
+
+![Overview, dark theme](docs/img/panoramica-scuro.png)
+
+Every operation that changes the PC asks for confirmation and can be tried first with **Prova senza modificare** (dry run). The window has no logic of its own: it runs `Office-Manager.ps1`, which must stay in the same folder. In NinjaOne you keep using the script alone, since there is no desktop there.
+
 ## Features
 
 | | |
@@ -40,6 +52,10 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 | 🧹 **Uninstall** | Removes every Click-to-Run product via ODT and reports any leftover MSI Office |
 | 📦 **Install** | Any ODT-supported Product ID, language, architecture, excluded apps, optional product key |
 | 🔁 **Migration** | Replaces the old Office with the new one in a single run, downloading the new one first: if anything fails before the swap, the PC is never left without Office |
+| 🩹 **Repair and diagnostics** | Quick or full repair, health check with advice |
+| 🔄 **Updates** | Update now, change channel, move to an exact build, pause and resume |
+| ✂️ **Targeted changes** | Languages, single apps and single products without reinstalling everything |
+| 🧽 **Deep cleanup** | Leftover removal and activation reset with Microsoft's Get Help tool |
 | 🧪 **Dry run** | Shows what it would do (including the ODT XML) without changing anything |
 | 🏷️ **Custom Field** | Writes the license summary to a NinjaOne custom field |
 
@@ -81,6 +97,10 @@ Built for production:
 | Rimuovi MSI | `rimuoviMsi` | Checkbox | removes old MSI Office versions during install |
 | Campo Personalizzato | `campoPersonalizzato` | String | name of a text custom field |
 | Url Odt | `urlOdt` | String | alternative ODT link, Microsoft domains only |
+| Tipo Riparazione | `tipoRiparazione` | Dropdown | `Rapida` (quick, default), `Completa` (full) |
+| Versione Office | `versioneOffice` | String | e.g. `16.0.12345.12345` |
+| Lingua Modifica | `linguaModifica` | String | e.g. `en-us` |
+| Versione Pulizia | `versionePulizia` | Dropdown | `Tutte` (all), `M365`, `2024`, `2021`, `2019`, `2016`, `2013`, `2010`, `2007` |
 | Simulazione | `simulazione` | Checkbox | dry run, no changes |
 
 > NinjaOne rejects some special characters in text variables (including `| & ; $ > < \` ! \`): none of the values above need them.
@@ -125,6 +145,25 @@ Replaces the installed Office with the one set in `prodottoOffice`, in an order 
 - With `simulazione` it shows every phase and also checks that ODT can be downloaded, but does not download Office.
 
 **What it doesn't do:** it doesn't convert licenses (a 2019 license stays 2019; 2024 needs a new one) and it doesn't move data: documents and settings stay in the user profile, because uninstalling Office doesn't delete them.
+
+### Maintenance actions
+
+They apply to an installed Click-to-Run Office. All of them honour `simulazione` (dry run) and `chiudiAppOffice` (close apps).
+
+| Action | What it does | Variables |
+|---|---|---|
+| `Diagnostica` | Checks service, files, licenses, policies, network, disk space, pending reboots and crashes. Read-only | |
+| `Ripara` | Repair: `Rapida` (quick, in place) or `Completa` (full, downloads Office again) | `tipoRiparazione` |
+| `AttivaChiave` | Installs **your own** key into an existing Office and activates it with Microsoft | `chiaveProdotto` |
+| `AzzeraAttivazione` | Resets Microsoft 365 activation with Microsoft's Get Help tool. Closes Office apps | |
+| `Aggiorna` | Starts an update now | |
+| `CambiaCanale` | Changes the channel (Microsoft 365 only: it is fixed for 2019/2021/2024) | `canaleAggiornamento` |
+| `CambiaVersione` | Moves Office to an exact build and pins it, e.g. to roll back | `versioneOffice` |
+| `SospendiAggiornamenti`, `RiprendiAggiornamenti` | Pauses and resumes updates. Resuming also clears the pinned build | |
+| `AggiungiLingua`, `RimuoviLingua` | Adds or removes a language without reinstalling. The last language cannot be removed | `linguaModifica` |
+| `ModificaApp` | Adds or removes single apps: `appEscluse` is the full new exclusion list, `Nessuna` for none | `appEscluse` |
+| `RimuoviProdotto` | Removes a single product, e.g. Visio | `prodottoOffice` |
+| `PulisciResidui` | Deep removal with Microsoft Get Help when `Disinstalla` is not enough. Also removes activations | `versionePulizia` |
 
 ## Typical scenarios with 2019 and 2021 licenses
 
@@ -200,6 +239,10 @@ Command-line parameters take precedence over environment variables.
 | `12` | Blocked to protect licenses (incompatible products, versions or architecture) |
 | `13` | PC running on battery |
 | `14` | Office update or repair already in progress |
+| `15` | Office not installed: action not applicable |
+| `16` | Microsoft Get Help tool could not be downloaded or is not signed |
+| `17` | Operation started but not confirmed within the expected time |
+| `18` | Key not accepted or activation failed |
 | `3010` | Completed, restart required |
 
 In NinjaOne you can use these codes in conditions and automations, for example a scheduled restart when the code is `3010`.

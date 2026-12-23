@@ -67,6 +67,19 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Office-Manager.ps1 -Az
 .\Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2024Retail -Lingua en-us -AppEscluse "OneDrive,Lync,Groove" -Simulazione
 ```
 
+## 🇮🇹 Manutenzione · 🇬🇧 Maintenance
+
+```powershell
+.\Office-Manager.ps1 -Azione Diagnostica
+.\Office-Manager.ps1 -Azione Ripara -TipoRiparazione Rapida
+.\Office-Manager.ps1 -Azione CambiaCanale -CanaleAggiornamento MonthlyEnterprise
+.\Office-Manager.ps1 -Azione CambiaVersione -VersioneOffice 16.0.12345.12345 -Simulazione
+.\Office-Manager.ps1 -Azione AggiungiLingua -LinguaModifica en-us
+.\Office-Manager.ps1 -Azione ModificaApp -AppEscluse "OneDrive,Lync,Access"
+.\Office-Manager.ps1 -Azione RimuoviProdotto -ProdottoOffice VisioProRetail
+.\Office-Manager.ps1 -Azione PulisciResidui -VersionePulizia Tutte -Simulazione
+```
+
 ## 🇮🇹 Leggere il codice di uscita · 🇬🇧 Read the exit code
 
 ```powershell

@@ -24,6 +24,9 @@ jobs:
       - name: Motore senza Office
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Motore.ps1
+      - name: Interfaccia con il motore vero
+        shell: cmd
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Selftest
       - name: Interfaccia, controlli e anteprime
         shell: cmd
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime"
@@ -33,14 +36,6 @@ jobs:
           name: anteprime
           path: ${{ runner.temp }}/anteprime
           retention-days: 7
-      - name: Anteprime nel registro
-        if: ${{ contains(github.event.head_commit.message, '[anteprime]') }}
-        shell: pwsh
-        run: |
-          Get-ChildItem "$env:RUNNER_TEMP\anteprime" -Filter *.png | ForEach-Object {
-            "IMG $($_.BaseName)"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { "B64 $_" }
-          }
 
   office-reale:
     name: Office vero

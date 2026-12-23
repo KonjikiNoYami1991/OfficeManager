@@ -26,9 +26,13 @@
 | 11 | Campo Personalizzato | `campoPersonalizzato` | String/Text | ❌ | *(vuoto · empty)* |
 | 12 | Url Odt | `urlOdt` | String/Text | ❌ | *(vuoto · empty)* |
 | 13 | Simulazione | `simulazione` | Checkbox | — | ☐ |
+| 14 | Tipo Riparazione | `tipoRiparazione` | Drop-down | ❌ | `Rapida` |
+| 15 | Versione Office | `versioneOffice` | String/Text | ❌ | *(vuoto · empty)* |
+| 16 | Lingua Modifica | `linguaModifica` | String/Text | ❌ | *(vuoto · empty)* |
+| 17 | Versione Pulizia | `versionePulizia` | Drop-down | ❌ | *(nessuno · none)* |
 
-🇮🇹 Sono 13 variabili: NinjaOne ne consente al massimo 20 per script. Puoi ometterne qualcuna (es. `urlOdt`, `chiaveProdotto`): lo script usa i valori predefiniti. L'unica indispensabile è **Azione**.
-🇬🇧 That's 13 variables: NinjaOne allows up to 20 per script. You can leave some out (e.g. `urlOdt`, `chiaveProdotto`): the script falls back to its defaults. The only essential one is **Azione**.
+🇮🇹 Sono 17 variabili: NinjaOne ne consente al massimo 20 per script. Puoi ometterne qualcuna (es. `urlOdt`, `chiaveProdotto`): lo script usa i valori predefiniti. L'unica indispensabile è **Azione**.
+🇬🇧 That's 17 variables: NinjaOne allows up to 20 per script. You can leave some out (e.g. `urlOdt`, `chiaveProdotto`): the script falls back to its defaults. The only essential one is **Azione**.
 
 ---
 
@@ -39,7 +43,7 @@
 |---|---|
 | **Type** | Drop-down |
 | **Mandatory** | ✅ |
-| **Options** | `Audit` · `RimuoviChiave` · `Disinstalla` · `Installa` · `Migra` 🇮🇹 *(accettati anche `Recupera` e `Disattiva`)* 🇬🇧 *(`Recupera` and `Disattiva` also accepted)* |
+| **Options** | `Audit` · `RimuoviChiave` · `Disinstalla` · `Installa` · `Migra` · `Ripara` · `Diagnostica` · `AttivaChiave` · `AzzeraAttivazione` · `Aggiorna` · `CambiaCanale` · `CambiaVersione` · `SospendiAggiornamenti` · `RiprendiAggiornamenti` · `AggiungiLingua` · `RimuoviLingua` · `ModificaApp` · `RimuoviProdotto` · `PulisciResidui` 🇮🇹 *(accettati anche `Recupera` e `Disattiva`)* 🇬🇧 *(`Recupera` and `Disattiva` also accepted)* |
 | **Default** | `Audit` |
 | **Description** | 🇮🇹 Operazione da eseguire · 🇬🇧 Operation to run (Audit, remove key, uninstall, install, migrate) |
 
@@ -150,6 +154,40 @@
 | **Type** | Checkbox |
 | **Default** | ☐ |
 | **Description** | 🇮🇹 Mostra cosa farebbe senza modificare nulla · 🇬🇧 Shows what it would do without changing anything |
+
+### 14. Tipo Riparazione
+| | |
+|---|---|
+| **Type** | Drop-down |
+| **Mandatory** | ❌ |
+| **Options** | `Rapida` · `Completa` |
+| **Default** | `Rapida` |
+| **Description** | 🇮🇹 Usata da Ripara · 🇬🇧 Used by Ripara (quick or full repair) |
+
+### 15. Versione Office
+| | |
+|---|---|
+| **Type** | String/Text |
+| **Mandatory** | ❌ |
+| **Default** | *(vuoto · empty)* |
+| **Description** | 🇮🇹 Versione completa per CambiaVersione, es. 16.0.12345.12345 · 🇬🇧 Full build for CambiaVersione, e.g. 16.0.12345.12345 |
+
+### 16. Lingua Modifica
+| | |
+|---|---|
+| **Type** | String/Text |
+| **Mandatory** | ❌ |
+| **Default** | *(vuoto · empty)* |
+| **Description** | 🇮🇹 Lingua per AggiungiLingua e RimuoviLingua, es. en-us · 🇬🇧 Language for AggiungiLingua and RimuoviLingua, e.g. en-us |
+
+### 17. Versione Pulizia
+| | |
+|---|---|
+| **Type** | Drop-down |
+| **Mandatory** | ❌ |
+| **Options** | `Tutte` · `M365` · `2024` · `2021` · `2019` · `2016` · `2013` · `2010` · `2007` |
+| **Default** | *(nessuno · none)* |
+| **Description** | 🇮🇹 Cosa rimuove PulisciResidui. Non impostare un predefinito · 🇬🇧 What PulisciResidui removes. Do not set a default |
 
 ---
 

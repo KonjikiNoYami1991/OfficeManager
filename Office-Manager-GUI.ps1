@@ -1106,6 +1106,21 @@ function Test-Interface {
     return $bad
 }
 
+function Wait-Engine {
+    # Fa girare la finestra finché il motore non ha finito (solo nelle prove)
+    $limit = (Get-Date).AddMinutes(4)
+    while ($null -ne $script:Runner) {
+        if ((Get-Date) -gt $limit) { throw 'Il motore non ha finito in 4 minuti.' }
+        $frame = New-Object System.Windows.Threading.DispatcherFrame
+        $stop = New-Object System.Windows.Threading.DispatcherTimer
+        $stop.Interval = [TimeSpan]::FromMilliseconds(300)
+        $stop.Tag = $frame
+        $stop.Add_Tick({ param($src) $src.Stop(); $src.Tag.Continue = $false })
+        $stop.Start()
+        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+    }
+}
+
 function Save-Preview {
     param([string]$Path)
     $Window.UpdateLayout()
@@ -1134,6 +1149,21 @@ if ($TestMode) {
         Update-View
         Set-Status 'Ok' 'Pronto' 'Tutto letto.'
         $UI.LogBox.Text = "[2026-12-23 09:30:00] [STEP  ] --- AUDIT: installazioni Office ---`r`n[2026-12-23 09:30:01] [OK    ] Click-to-Run: O365BusinessRetail, VisioPro2024Volume"
+        if ($Selftest -and $isAdmin) {
+            # Percorso completo con il motore vero: conferma, simulazione, poi lettura dei dati
+            Request-Action @{ azione = 'Installa'; prodottoOffice = 'O365BusinessRetail' } 'Installa Office' '' 'Installa'
+            Close-Dialog 'Prova'
+            Wait-Engine
+            if ($UI.LogBox.Text -notmatch 'SIMULAZIONE' -or $UI.StatusTitle.Text -notmatch 'prova conclusa') { $problems += "Simulazione dalla finestra non riuscita: $($UI.StatusTitle.Text) $($UI.StatusDetail.Text)" }
+            $script:State = $null
+            Start-Engine -Settings @{ azione = 'Diagnostica' } -Title 'Controllo'
+            Wait-Engine
+            if ($UI.PcInfo.Text -notmatch [regex]::Escape($env:COMPUTERNAME) -or $UI.DiagList.Items.Count -lt 3) { $problems += 'Dati del motore non arrivati alla finestra.' }
+            $UI.NavInstall.IsChecked = $true
+            Start-Engine -Settings @{ azione = 'Ripara' } -Title 'Riparazione'
+            Wait-Engine
+            Write-Output "Esito mostrato per Ripara: $($UI.StatusTitle.Text) - $($UI.StatusDetail.Text)"
+        }
         if ($Anteprima) {
             $null = New-Item -ItemType Directory -Path $Anteprima -Force
             $Window.ShowInTaskbar = $false

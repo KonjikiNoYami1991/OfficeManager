@@ -1,8 +1,8 @@
-# Office Manager per NinjaOne RMM
+# Office Manager
 
 🌐 [English](README.en.md) · **Italiano**
 
-Un unico script PowerShell per gestire **Microsoft Office Click-to-Run** sugli endpoint Windows tramite **NinjaOne RMM**: audit di hardware e licenze, rimozione della product key, disinstallazione, installazione e migrazione (es. Office 2019 → Office 2024).
+Il coltellino svizzero per **Microsoft Office** su Windows: installazione, migrazione, licenze, aggiornamenti, riparazione, lingue, app e pulizia. Si usa con una [finestra](#interfaccia-grafica), da riga di comando o tramite **NinjaOne RMM**.
 
 Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microsoft 365 Apps**, non solo con Office 2019 Home & Business.
 
@@ -12,6 +12,7 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 
 ## Sommario
 
+- [Interfaccia grafica](#interfaccia-grafica)
 - [Funzionalità](#funzionalità)
 - [Requisiti](#requisiti)
 - [Configurazione in NinjaOne](#configurazione-in-ninjaone)
@@ -29,6 +30,21 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 
 ---
 
+## Interfaccia grafica
+
+Per lavorare direttamente su un PC, senza riga di comando:
+
+1. scarica il repository (**Code → Download ZIP**) ed estrailo in una cartella;
+2. fai doppio clic su **`Avvia-OfficeManager.bat`** e conferma la richiesta di amministratore.
+
+![Panoramica, tema scuro](docs/img/panoramica-scuro.png)
+
+| Tema chiaro | Tema intermedio |
+|---|---|
+| ![Installa e sostituisci, tema chiaro](docs/img/installa-chiaro.png) | ![Ripara e controlla, tema intermedio](docs/img/ripara-intermedio.png) |
+
+Ogni operazione che modifica il PC chiede conferma e si può prima provare con **Prova senza modificare**. La finestra non ha una logica propria: usa `Office-Manager.ps1`, che deve restare nella stessa cartella. In NinjaOne si continua a usare solo lo script, perché lì non c'è un desktop.
+
 ## Funzionalità
 
 | | |
@@ -38,6 +54,10 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 | 🧹 **Disinstallazione** | Rimuove tutti i prodotti Click-to-Run tramite ODT, segnala eventuali Office MSI rimasti |
 | 📦 **Installazione** | Qualsiasi Product ID supportato da ODT, lingua, architettura, app escluse, product key opzionale |
 | 🔁 **Migrazione** | Sostituisce il vecchio Office con il nuovo in un'unica esecuzione, scaricando prima il nuovo: se qualcosa va storto prima della sostituzione, il PC non resta senza Office |
+| 🩹 **Riparazione e diagnostica** | Riparazione rapida o completa, controllo dello stato con consigli |
+| 🔄 **Aggiornamenti** | Aggiorna subito, cambia canale, torna a una versione precisa, sospendi e riprendi |
+| ✂️ **Modifiche mirate** | Lingue, singole app e singoli prodotti senza reinstallare tutto |
+| 🧽 **Pulizia profonda** | Rimozione dei residui e azzeramento dell'attivazione con lo strumento Microsoft Get Help |
 | 🧪 **Simulazione** | Mostra cosa farebbe (incluso l'XML di ODT) senza modificare nulla |
 | 🏷️ **Custom Field** | Scrive il riepilogo delle licenze in un campo personalizzato NinjaOne |
 
@@ -79,6 +99,10 @@ Accorgimenti per l'uso in produzione:
 | Rimuovi MSI | `rimuoviMsi` | Checkbox | rimuove le vecchie versioni MSI durante l'installazione |
 | Campo Personalizzato | `campoPersonalizzato` | String | nome di un Custom Field di tipo testo |
 | Url Odt | `urlOdt` | String | link ODT alternativo, solo domini Microsoft |
+| Tipo Riparazione | `tipoRiparazione` | Dropdown | `Rapida` (predefinito), `Completa` |
+| Versione Office | `versioneOffice` | String | es. `16.0.12345.12345` |
+| Lingua Modifica | `linguaModifica` | String | es. `en-us` |
+| Versione Pulizia | `versionePulizia` | Dropdown | `Tutte`, `M365`, `2024`, `2021`, `2019`, `2016`, `2013`, `2010`, `2007` |
 | Simulazione | `simulazione` | Checkbox | nessuna modifica, solo anteprima |
 
 > NinjaOne non accetta alcuni caratteri speciali nelle variabili di testo (tra cui `| & ; $ > < \` ! \`): nessuno dei valori sopra li richiede.
@@ -123,6 +147,25 @@ Sostituisce l'Office installato con quello indicato in `prodottoOffice`, in un o
 - Con `simulazione` mostra tutte le fasi e verifica anche che ODT sia scaricabile, ma non scarica Office.
 
 **Cosa non fa:** non converte le licenze (una licenza 2019 resta 2019, per il 2024 ne serve una nuova) e non sposta dati: documenti e impostazioni restano nel profilo utente, perché la disinstallazione di Office non li cancella.
+
+### Azioni di manutenzione
+
+Valgono per un Office Click-to-Run già installato. Tutte rispettano `simulazione` e `chiudiAppOffice`.
+
+| Azione | Cosa fa | Variabili |
+|---|---|---|
+| `Diagnostica` | Controlla servizio, file, licenze, criteri, rete, spazio, riavvii in sospeso e arresti anomali. Sola lettura | |
+| `Ripara` | Riparazione `Rapida` (sul posto) o `Completa` (riscarica Office) | `tipoRiparazione` |
+| `AttivaChiave` | Inserisce la **tua** chiave in un Office già presente e lo attiva sui server Microsoft | `chiaveProdotto` |
+| `AzzeraAttivazione` | Azzera l'attivazione di Microsoft 365 con lo strumento Microsoft Get Help. Chiude le app Office | |
+| `Aggiorna` | Avvia subito l'aggiornamento | |
+| `CambiaCanale` | Cambia canale (solo Microsoft 365: per 2019/2021/2024 è fisso) | `canaleAggiornamento` |
+| `CambiaVersione` | Porta Office a una versione precisa e la tiene ferma, per esempio per tornare indietro | `versioneOffice` |
+| `SospendiAggiornamenti`, `RiprendiAggiornamenti` | Ferma e riattiva gli aggiornamenti. Riprendi toglie anche il blocco di versione | |
+| `AggiungiLingua`, `RimuoviLingua` | Lingue senza reinstallare. L'ultima lingua non si può togliere | `linguaModifica` |
+| `ModificaApp` | Aggiunge o toglie singole app: `appEscluse` è il nuovo elenco completo, `Nessuna` per averle tutte | `appEscluse` |
+| `RimuoviProdotto` | Toglie un solo prodotto, per esempio Visio | `prodottoOffice` |
+| `PulisciResidui` | Rimozione profonda con Microsoft Get Help, quando `Disinstalla` non basta. Toglie anche le attivazioni | `versionePulizia` |
 
 ## Scenari tipici con licenze 2019 e 2021
 
@@ -198,6 +241,10 @@ I parametri da riga di comando hanno la precedenza sulle variabili d'ambiente.
 | `12` | Bloccato per proteggere le licenze (prodotti, versioni o architettura incompatibili) |
 | `13` | PC alimentato a batteria |
 | `14` | Aggiornamento o riparazione di Office già in corso |
+| `15` | Office non installato: azione non applicabile |
+| `16` | Strumento Microsoft Get Help non scaricabile o non firmato |
+| `17` | Operazione avviata ma non confermata entro il tempo previsto |
+| `18` | Chiave non accettata o attivazione non riuscita |
 | `3010` | Completato, riavvio necessario |
 
 In NinjaOne puoi usare questi codici nelle condizioni e negli automatismi, ad esempio un'attività di riavvio pianificata se il codice è `3010`.
