@@ -1676,8 +1676,10 @@ function Get-VNextLicense {
 # ==========================================================================================
 function Invoke-GetHelp {
     # Scarica ogni volta lo strumento: Microsoft fa scadere ogni versione dopo 90 giorni.
-    # Restituisce il codice di risultato documentato (es. 0, 68, 80).
-    param([string]$Arguments)
+    # Restituisce il codice di risultato documentato (es. 0, 68, 80), oppure -1 se gli argomenti sono rifiutati.
+    # Alcune versioni rifiutano opzioni che la documentazione indica (-CloseOffice, -OfficeVersion) ma escono con 0:
+    # in quel caso si riprova con gli argomenti di ripiego, se il chiamante li ritiene equivalenti.
+    param([string]$Arguments, [string]$Fallback = '')
     $dir = Join-Path $WorkDir 'GetHelp'
     if ($Simula) { Write-Log "[SIMULAZIONE] Scaricherei lo strumento Microsoft Get Help ed eseguirei: GetHelpCmd.exe $Arguments" 'SIM'; return 0 }
     $null = New-Item -ItemType Directory -Path $dir -Force
@@ -1694,13 +1696,23 @@ function Invoke-GetHelp {
         Stop-Script 16 "GetHelpCmd.exe mancante o non firmato da Microsoft. Nulla e' stato modificato."
     }
     $outFile = Join-Path $WorkDir 'gethelp_out.txt'
-    Write-Log "Eseguo: GetHelpCmd.exe $Arguments (puo' richiedere diversi minuti)" 'STEP'
-    $p = Start-Process -FilePath $exe.FullName -ArgumentList $Arguments -WorkingDirectory $exe.DirectoryName -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $outFile
-    $code = [int]$p.ExitCode
-    $out = @(Get-Content -LiteralPath $outFile -ErrorAction SilentlyContinue)
-    foreach ($l in $out) { if ("$l".Trim()) { Write-Log "    gethelp: $l" } }
-    # I codici sono documentati come testo mostrato a video: se c'e', prevale sul codice del processo
-    foreach ($l in $out) { if ($l -match '^\s*(\d{2})\s*[:\-]') { $code = [int]$Matches[1] } }
+    $code = -1
+    foreach ($attempt in @($Arguments, $Fallback)) {
+        if (-not $attempt) { continue }
+        Write-Log "Eseguo: GetHelpCmd.exe $attempt (puo' richiedere diversi minuti)" 'STEP'
+        $p = Start-Process -FilePath $exe.FullName -ArgumentList $attempt -WorkingDirectory $exe.DirectoryName -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $outFile
+        $code = [int]$p.ExitCode
+        $out = @(Get-Content -LiteralPath $outFile -ErrorAction SilentlyContinue)
+        if (($out -join ' ') -match 'Invalid command line') {
+            Write-Log 'Questa versione di Get Help rifiuta gli argomenti documentati.' 'WARN'
+            $code = -1
+            continue
+        }
+        foreach ($l in $out) { if ("$l".Trim()) { Write-Log "    gethelp: $l" } }
+        # I codici sono documentati come testo mostrato a video: se c'e', prevale sul codice del processo
+        foreach ($l in $out) { if ($l -match '^\s*(\d{2})\s*[:\-]') { $code = [int]$Matches[1] } }
+        break
+    }
     Write-Log "Get Help terminato con codice $code."
     Remove-WorkDir
     return $code
@@ -1717,7 +1729,8 @@ function Invoke-ResetActivation {
         Write-Log "Esecuzione come SYSTEM: gli account Microsoft 365 sono legati al singolo utente. Se il problema resta, esegui l'azione dalla sessione dell'utente." 'WARN'
     }
     if (-not $Simula) { Save-LicenseSnapshot -Reason 'PrimaAzzeramento' }
-    $code = Invoke-GetHelp '-S ResetOfficeActivation -AcceptEula -CloseOffice'
+    if (-not $Simula -and $ForzaChiusura) { Stop-OfficeApp }
+    $code = Invoke-GetHelp -Arguments '-S ResetOfficeActivation -AcceptEula -CloseOffice' -Fallback '-S ResetOfficeActivation -AcceptEula'
     if ($Simula) { return }
     if ($code -notin @(0, 80)) { Stop-Script 6 "Azzeramento non completato (codice Get Help $code)." }
     Write-Log "Attivazione azzerata: apri un'app Office e accedi con l'account che ha la licenza." 'OK'
@@ -1736,10 +1749,19 @@ function Invoke-DeepClean {
         Save-LicenseSnapshot -Reason 'PrimaPulizia'
         if ($ForzaChiusura) { Stop-OfficeApp }
     }
-    $code = Invoke-GetHelp "-S OfficeScrubScenario -AcceptEula -OfficeVersion $target"
+    # Senza -OfficeVersion lo strumento toglie l'Office che trova: accettabile solo se si voleva togliere tutto
+    $fallback = if ($target -eq 'All') { '-S OfficeScrubScenario -AcceptEula' } else { '' }
+    $code = Invoke-GetHelp -Arguments "-S OfficeScrubScenario -AcceptEula -OfficeVersion $target" -Fallback $fallback
     if ($Simula) { return 0 }
+    if ($code -eq -1) { Stop-Script 16 "La versione attuale di Get Help non permette di scegliere quale Office rimuovere. Usa Disinstalla, oppure versionePulizia = Tutte. Nulla e' stato modificato." }
     switch ($code) {
-        0       { Write-Log 'Pulizia completata.' 'OK'; return 3010 }
+        0       {
+            $left = Get-OfficeC2R
+            if (($left -and $left.Prodotti.Count -gt 0) -or (Test-OfficeBinariesPresent)) { Stop-Script 6 'Lo strumento Microsoft ha finito ma Office risulta ancora presente. Riavvia il PC e riprova.' }
+            Write-Log 'Pulizia completata.' 'OK'
+            return 3010
+        }
+        8       { Stop-Script 6 'Trovate piu'' versioni di Office: Get Help non puo'' rimuoverle insieme. Usa prima Disinstalla.' }
         66      { Write-Log "Office $target non trovato: niente da pulire." 'OK'; return 0 }
         68      { Write-Log 'Nessun Office trovato: niente da pulire.' 'OK'; return 0 }
         6       { Stop-Script 8 'App Office ancora aperte: pulizia non eseguita.' }
@@ -1779,6 +1801,7 @@ function Invoke-Repair {
     if ($code -ne 0 -and $code -ne 3010) { Stop-Script 6 "Riparazione terminata con errore ($code)." }
     $after = Get-OfficeC2R
     if (-not $after -or $after.Prodotti.Count -eq 0) { Stop-Script 6 'Dopo la riparazione Office non risulta piu'' registrato: reinstallalo con Installa.' }
+    if (-not $c2r.AggiornamentiAttivi -and $after.AggiornamentiAttivi) { Write-Log 'La riparazione ha riattivato gli aggiornamenti, che erano sospesi. Se serve, sospendili di nuovo.' 'WARN' }
     Write-Log "Riparazione $($RepairType.ToLowerInvariant()) terminata (versione $($after.Versione)). Apri un'app Office per conferma." 'OK'
     return $code
 }

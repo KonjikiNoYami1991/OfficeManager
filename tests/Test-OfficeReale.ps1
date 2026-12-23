@@ -36,6 +36,7 @@ $groups['Aggiornamenti'] = @(
     @{ N = 'Aggiorna'; A = @('-Azione', 'Aggiorna'); C = 0 }
     @{ N = 'Cambia canale'; A = @('-Azione', 'CambiaCanale', '-CanaleAggiornamento', 'MonthlyEnterprise'); C = 0 }
     @{ N = 'Blocca alla versione attuale'; A = @('-Azione', 'CambiaVersione', '-VersioneOffice', 'ATTUALE'); C = 0 }
+    @{ N = 'Torna alla precedente'; A = @('-Azione', 'CambiaVersione', '-VersioneOffice', '16.0.20625.20206'); C = 0 }
     @{ N = 'Togli il blocco'; A = @('-Azione', 'RiprendiAggiornamenti'); C = 0 }
 )
 $groups['Riparazioni'] = @(
