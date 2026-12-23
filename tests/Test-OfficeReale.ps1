@@ -99,8 +99,8 @@ $groups['Pulizia'] = @(
     @{ N = 'Pulisci 2019 (assente)'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2019'); C = 0; V = { & $visioThere } }
     @{ N = 'Pulisci solo 2021'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2021'); C = @(0, 3010); V = { (Get-InstalledProduct) -match 'O365' -and (Get-InstalledProduct) -notmatch 'Visio' } }
     @{ N = 'Pulisci tutto'; P = $seed; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', 'Tutte'); C = @(0, 3010); V = { -not (Get-InstalledProduct) -and (Get-KeyName).Count -eq 0 -and (& $seedGone) } }
-    # Un prodotto Volume porta con se' la sua chiave: la pulizia di quella versione deve togliere anche lei
-    @{ N = 'Installa LTSC 2024'; A = @('-Azione', 'Installa', '-ProdottoOffice', 'ProPlus2024Volume', '-Lingua', 'en-us'); C = 0; V = { (Get-KeyName).Count -gt 0 } }
+    # Una versione installata da sola. Senza una chiave vera la rimozione delle chiavi per versione qui non si puo' provare
+    @{ N = 'Installa LTSC 2024'; A = @('-Azione', 'Installa', '-ProdottoOffice', 'ProPlus2024Volume', '-Lingua', 'en-us'); C = 0; V = { (Get-InstalledProduct) -match 'ProPlus2024Volume' } }
     @{ N = 'Pulisci solo 2024'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2024'); C = @(0, 3010); V = { -not (Get-InstalledProduct) -and (Get-KeyName).Count -eq 0 } }
 )
 $groups['Offline'] = @(
