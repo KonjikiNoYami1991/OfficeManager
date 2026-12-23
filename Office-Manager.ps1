@@ -1119,7 +1119,7 @@ function Invoke-Install {
         $wantPlatform = if ($Arch -eq '64') { 'x64' } else { 'x86' }
         if ($c2r.Piattaforma -and $c2r.Piattaforma -ne $wantPlatform) {
             if ($ArchExplicit) {
-                Stop-Script 12 "Office installato a $($c2r.Piattaforma), richiesto $wantPlatform: cambiare architettura reinstallerebbe tutti i prodotti. Usa Migra o imposta architettura coerente. Nulla e' stato modificato."
+                Stop-Script 12 "Office installato a $($c2r.Piattaforma), richiesto ${wantPlatform}: cambiare architettura reinstallerebbe tutti i prodotti. Usa Migra o imposta architettura coerente. Nulla e' stato modificato."
             }
             $script:Arch = if ($c2r.Piattaforma -eq 'x86') { '32' } else { '64' }
             Write-Log "Architettura non indicata: uso quella gia' installata ($($c2r.Piattaforma))." 'OK'
@@ -1199,14 +1199,14 @@ $excludeXml
     Remove-WorkDir
 
     if ($code -ne 0 -and $code -ne 3010) {
-        if ($SourceDir) { Write-Log "La copia locale resta in $SourceDir: rilanciando Migra (o Installa) verra' riusata." 'WARN' }
+        if ($SourceDir) { Write-Log "La copia locale resta in ${SourceDir}: rilanciando Migra (o Installa) verra' riusata." 'WARN' }
         Stop-Script 5 "Installazione fallita (exit $code). Consulta i log ODT in $LogDir."
     }
 
     Start-Sleep -Seconds 5
     $after = Get-OfficeC2R
     if (-not $after -or -not ($after.Prodotti -contains $Product)) {
-        if ($SourceDir) { Write-Log "La copia locale resta in $SourceDir: rilanciando Migra (o Installa) verra' riusata." 'WARN' }
+        if ($SourceDir) { Write-Log "La copia locale resta in ${SourceDir}: rilanciando Migra (o Installa) verra' riusata." 'WARN' }
         Stop-Script 6 "Setup terminato ma $Product non risulta registrato. Consulta i log ODT in $LogDir."
     }
     if ($SourceDir) { Remove-SourceDir -Dir $SourceDir }
@@ -1233,7 +1233,7 @@ function Invoke-Migrate {
             Write-Log "$Product ($($c2r.Piattaforma)) e' gia' l'unico prodotto installato: niente da migrare." 'OK'
             return 0
         }
-        Write-Log "Stesso prodotto $Product, cambio architettura $($c2r.Piattaforma) -> $wantPlatform: la licenza verra' mantenuta." 'STEP'
+        Write-Log "Stesso prodotto $Product, cambio architettura $($c2r.Piattaforma) -> ${wantPlatform}: la licenza verra' mantenuta." 'STEP'
     }
     $licensed = Get-LicensedProduct $c2r
     if ($licensed.Count -gt 1) {
