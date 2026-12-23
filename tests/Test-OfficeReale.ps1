@@ -46,7 +46,8 @@ $groups['Riparazioni'] = @(
     @{ N = 'Diagnostica'; A = @('-Azione', 'Diagnostica'); C = 0 }
     @{ N = 'Riparazione rapida'; A = @('-Azione', 'Ripara'); C = 0 }
     @{ N = 'Riparazione completa'; A = @('-Azione', 'Ripara', '-TipoRiparazione', 'Completa'); C = 0 }
-    @{ N = 'Azzera attivazione'; A = @('-Azione', 'AzzeraAttivazione'); C = 0 }
+    # Get Help di Microsoft oggi non funziona: 16 e' accettato, un falso successo no (vedi controlli piu' sotto)
+    @{ N = 'Azzera attivazione'; A = @('-Azione', 'AzzeraAttivazione'); C = @(0, 16) }
     @{ N = 'Pulizia profonda'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', 'Tutte'); C = @(0, 3010) }
 )
 $groups['Migrazione'] = @(
@@ -63,6 +64,10 @@ foreach ($s in $steps) {
     $stepArgs = @($s.A | ForEach-Object { if ($_ -eq 'ATTUALE') { $installedVersion } else { $_ } })
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $engine @stepArgs 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE
+    # Un codice buono non basta: dopo una rimozione totale Office non deve piu' essere registrato
+    if ($s.N -in @('Pulizia profonda', 'Disinstalla') -and $s.C -contains $code) {
+        if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue).ProductReleaseIds) { $code = 'Office presente' }
+    }
     Show-ClickToRun
     Write-Output '::endgroup::'
     $results += [pscustomobject]@{ Prova = $s.N; Codice = $code; Atteso = ($s.C -join '/'); Esito = $(if ($s.C -contains $code) { 'ok' } else { 'FALLITA' }); Minuti = [math]::Round(((Get-Date) - $t).TotalMinutes, 1) }

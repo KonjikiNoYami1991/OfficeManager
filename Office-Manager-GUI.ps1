@@ -572,7 +572,7 @@ $ExitMessages = @{
     13 = 'Il PC è a batteria. Collega l''alimentatore e riprova.'
     14 = 'Office si sta già aggiornando. Riprova tra qualche minuto.'
     15 = 'Su questo PC non c''è un Office da gestire.'
-    16 = 'Lo strumento Microsoft Get Help non è scaricabile. Controlla Internet, proxy o antivirus.'
+    16 = 'Lo strumento Microsoft Get Help non è riuscito a eseguire la richiesta. I dettagli e l''alternativa sono nel registro.'
     17 = 'Avviata, ma non ancora conclusa. Ricontrolla tra poco dalla Panoramica.'
     18 = 'Microsoft non ha accettato o attivato la chiave.'
 }

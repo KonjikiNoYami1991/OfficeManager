@@ -293,8 +293,8 @@ Inoltre:
 
 - **Microsoft 365 con licenza utente** (licensing "vNext") non usa product key: Diagnostica la legge con lo script Microsoft `vnextdiag.ps1`, che vede solo l'utente che lo esegue. Da NinjaOne come SYSTEM la licenza dell'utente non compare.
 - **Riparazione e cambio versione** usano comandi interni di Office (`OfficeClickToRun.exe`, `OfficeC2RClient.exe`) che Microsoft documenta solo in parte: potrebbero cambiare. La riparazione completa riscarica tutto e riattiva gli aggiornamenti sospesi.
-- **AzzeraAttivazione e PulisciResidui** usano Get Help di Microsoft. La versione attuale rifiuta alcune opzioni documentate: lo script riprova senza, tranne quando servono a scegliere *quale* Office rimuovere; in quel caso si ferma con codice 16.
-- La disinstallazione **non rimuove Office MSI**: usa `rimuoviMsi` durante un'installazione oppure `PulisciResidui`.
+- **AzzeraAttivazione e PulisciResidui** usano Get Help di Microsoft, che nelle prove di dicembre 2026 non funziona: rifiuta le opzioni documentate e senza quelle va in errore ([segnalato anche da altri](https://learn.microsoft.com/de-de/answers/questions/6079682/dokumentation-veraltet-und-nicht-verwendetbar)). Se fallisce, `PulisciResidui` con `Tutte` rimuove Office con ODT (qualche residuo può restare); negli altri casi lo script si ferma con codice 16, senza dichiarare un successo che non c'è.
+- La disinstallazione **non rimuove Office MSI**: usa `rimuoviMsi` durante un'installazione.
 - Lo scraping della pagina del Download Center può smettere di funzionare se Microsoft cambia la pagina: in quel caso lo script passa automaticamente alle fonti successive e alla cache. Se necessario, valorizza `urlOdt`.
 - I nomi delle variabili d'ambiente generati da NinjaOne vanno verificati alla prima configurazione: un test con `Azione = Audit` e `Simulazione` attiva basta per controllare.
 

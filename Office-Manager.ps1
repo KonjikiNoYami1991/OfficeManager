@@ -1683,7 +1683,8 @@ function Get-VNextLicense {
 # ==========================================================================================
 function Invoke-GetHelp {
     # Scarica ogni volta lo strumento: Microsoft fa scadere ogni versione dopo 90 giorni.
-    # Restituisce il codice di risultato documentato (es. 0, 68, 80), oppure -1 se gli argomenti sono rifiutati.
+    # Restituisce il codice di risultato documentato (es. 0, 68, 80), oppure -1 se gli argomenti sono rifiutati
+    # e -2 se finisce senza dichiarare alcun risultato: il codice del processo resta 0 anche quando va in errore.
     # Alcune versioni rifiutano opzioni che la documentazione indica (-CloseOffice, -OfficeVersion) ma escono con 0:
     # in quel caso si riprova con gli argomenti di ripiego, se il chiamante li ritiene equivalenti.
     param([string]$Arguments, [string]$Fallback = '')
@@ -1708,7 +1709,7 @@ function Invoke-GetHelp {
         if (-not $attempt) { continue }
         Write-Log "Eseguo: GetHelpCmd.exe $attempt (puo' richiedere diversi minuti)" 'STEP'
         $p = Start-Process -FilePath $exe.FullName -ArgumentList $attempt -WorkingDirectory $exe.DirectoryName -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $outFile
-        $code = [int]$p.ExitCode
+        $code = -2
         $out = @(Get-Content -LiteralPath $outFile -ErrorAction SilentlyContinue)
         if (($out -join ' ') -match 'Invalid command line') {
             Write-Log 'Questa versione di Get Help rifiuta gli argomenti documentati.' 'WARN'
@@ -1716,11 +1717,12 @@ function Invoke-GetHelp {
             continue
         }
         foreach ($l in $out) { if ("$l".Trim()) { Write-Log "    gethelp: $l" } }
-        # I codici sono documentati come testo mostrato a video: se c'e', prevale sul codice del processo
+        # I codici sono documentati come testo mostrato a video, es. "80: Successful run"
         foreach ($l in $out) { if ($l -match '^\s*(\d{2})\s*[:\-]') { $code = [int]$Matches[1] } }
         break
     }
-    Write-Log "Get Help terminato con codice $code."
+    if ($code -ge 0) { Write-Log "Get Help terminato con codice $code." }
+    else { Write-Log "Get Help non ha confermato il risultato (codice del processo: $($p.ExitCode))." 'WARN' }
     Remove-WorkDir
     return $code
 }
@@ -1739,6 +1741,9 @@ function Invoke-ResetActivation {
     if (-not $Simula -and $ForzaChiusura) { Stop-OfficeApp }
     $code = Invoke-GetHelp -Arguments '-S ResetOfficeActivation -AcceptEula -CloseOffice' -Fallback '-S ResetOfficeActivation -AcceptEula'
     if ($Simula) { return }
+    if ($code -lt 0) {
+        Stop-Script 16 "Get Help non e' riuscito ad azzerare l'attivazione. Procedura manuale Microsoft: https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state"
+    }
     if ($code -notin @(0, 80)) { Stop-Script 6 "Azzeramento non completato (codice Get Help $code)." }
     Write-Log "Attivazione azzerata: apri un'app Office e accedi con l'account che ha la licenza." 'OK'
 }
@@ -1760,11 +1765,17 @@ function Invoke-DeepClean {
     $fallback = if ($target -eq 'All') { '-S OfficeScrubScenario -AcceptEula' } else { '' }
     $code = Invoke-GetHelp -Arguments "-S OfficeScrubScenario -AcceptEula -OfficeVersion $target" -Fallback $fallback
     if ($Simula) { return 0 }
-    if ($code -eq -1) { Stop-Script 16 "La versione attuale di Get Help non permette di scegliere quale Office rimuovere. Usa Disinstalla, oppure versionePulizia = Tutte. Nulla e' stato modificato." }
+    $c2r = Get-OfficeC2R
+    $present = ($c2r -and $c2r.Prodotti.Count -gt 0)
+    if ($code -lt 0) {
+        if ($target -ne 'All') { Stop-Script 16 "La versione attuale di Get Help non riesce a rimuovere un Office preciso. Usa Disinstalla, oppure versionePulizia = Tutte." }
+        if (-not $present) { Stop-Script 16 "Get Help non ha completato la pulizia. Non c'e' un Office Click-to-Run da rimuovere in altro modo: per un Office MSI usa rimuoviMsi con Installa o Migra." }
+        Write-Log "Get Help non funziona: rimuovo tutto Office con l'Office Deployment Tool. Alcuni residui possono restare." 'WARN'
+        return (Invoke-Uninstall)
+    }
     switch ($code) {
         0       {
-            $left = Get-OfficeC2R
-            if (($left -and $left.Prodotti.Count -gt 0) -or (Test-OfficeBinariesPresent)) { Stop-Script 6 'Lo strumento Microsoft ha finito ma Office risulta ancora presente. Riavvia il PC e riprova.' }
+            if ($target -eq 'All' -and ($present -or (Test-OfficeBinariesPresent))) { Stop-Script 6 'Lo strumento Microsoft ha finito ma Office risulta ancora presente. Riavvia il PC e riprova.' }
             Write-Log 'Pulizia completata.' 'OK'
             return 3010
         }

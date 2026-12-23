@@ -291,8 +291,8 @@ Also:
 
 - **Microsoft 365 with user licensing** ("vNext" licensing) does not use product keys: Diagnostica reads it with Microsoft's `vnextdiag.ps1` script, which only sees the user running it. From NinjaOne as SYSTEM the user's license does not show up.
 - **Repair and version change** rely on internal Office commands (`OfficeClickToRun.exe`, `OfficeC2RClient.exe`) that Microsoft only partly documents, so they may change. Full repair downloads everything again and turns paused updates back on.
-- **AzzeraAttivazione and PulisciResidui** use Microsoft's Get Help. Its current version rejects some documented options: the script retries without them, except when they select *which* Office to remove; in that case it stops with code 16.
-- Uninstall **does not remove MSI Office**: use `rimuoviMsi` during an install, or `PulisciResidui`.
+- **AzzeraAttivazione and PulisciResidui** use Microsoft's Get Help, which does not work in our December 2026 tests: it rejects the documented options and crashes without them ([others report it too](https://learn.microsoft.com/de-de/answers/questions/6079682/dokumentation-veraltet-und-nicht-verwendetbar)). When it fails, `PulisciResidui` with `Tutte` removes Office through ODT (some leftovers may remain); in all other cases the script stops with code 16 instead of claiming success.
+- Uninstall **does not remove MSI Office**: use `rimuoviMsi` during an install.
 - Scraping the Download Center page may stop working if Microsoft changes the page: the script then automatically falls back to the next sources and to the cache. If needed, set `urlOdt`.
 - Check the environment variable names NinjaOne generates the first time you set it up: one run with `Azione = Audit` and `Simulazione` enabled is enough.
 
