@@ -1486,11 +1486,19 @@ function Get-C2RBusyProcess {
 
 function Wait-C2RIdle {
     # Le operazioni Click-to-Run proseguono in background: si considera finito dopo 3 controlli consecutivi a riposo.
-    param([int]$TimeoutMinutes = 90)
+    # Con -RequireOffice si aspetta anche che Office sia di nuovo registrato: la riparazione completa prima disinstalla
+    # e poi reinstalla, e tra le due fasi puo' restare ferma anche piu' di 30 secondi.
+    param([int]$TimeoutMinutes = 90, [switch]$RequireOffice)
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $idle = 0
     $ticks = 0
-    while ($idle -lt 3) {
+    while ($true) {
+        if ($idle -ge 3) {
+            if (-not $RequireOffice) { return $true }
+            $now = Get-OfficeC2R
+            if ($now -and $now.Prodotti.Count -gt 0 -and $now.Versione -and (Test-Path -LiteralPath (Join-Path ([string]$now.PercorsoInstall) 'root'))) { return $true }
+            if ($idle -ge 60) { return $true }   # fermo da 10 minuti: non riprendera', l'esito lo valuta chi ha chiamato
+        }
         if ((Get-Date) -gt $deadline) { return $false }
         Start-Sleep -Seconds 10
         $busyList = Get-C2RBusyProcess
@@ -1499,19 +1507,18 @@ function Wait-C2RIdle {
         $ticks++
         if ($ticks % 12 -eq 0) { Write-Log "Ancora in corso$(if ($scenario) { " ($scenario)" })... trascorsi $([int]($ticks / 6)) minuti." }
     }
-    return $true
 }
 
 function Invoke-C2RTool {
     # Avvia uno strumento Click-to-Run gia' presente sul PC, dopo averne verificato la firma, e ne attende la fine.
-    param([string]$ExeName, [string]$Arguments, [int]$TimeoutMinutes = 90)
+    param([string]$ExeName, [string]$Arguments, [int]$TimeoutMinutes = 90, [switch]$RequireOffice)
     $exe = Join-Path $C2RToolsDir $ExeName
     if ($Simula) { Write-Log "[SIMULAZIONE] Eseguirei: `"$exe`" $Arguments" 'SIM'; return 0 }
     if (-not (Test-MicrosoftSignature -Path $exe)) { Stop-Script 6 "$ExeName mancante o non firmato da Microsoft in $C2RToolsDir. Prova la riparazione completa o Migra." }
     Write-Log "Eseguo: $ExeName $Arguments" 'STEP'
     $p = Start-Process -FilePath $exe -ArgumentList $Arguments -PassThru -WindowStyle Hidden
     $null = $p.Handle   # necessario in PS 5.1 per poter leggere ExitCode
-    if (-not (Wait-C2RIdle -TimeoutMinutes $TimeoutMinutes)) {
+    if (-not (Wait-C2RIdle -TimeoutMinutes $TimeoutMinutes -RequireOffice:$RequireOffice)) {
         Stop-Script 17 "$ExeName e' ancora in esecuzione dopo $TimeoutMinutes minuti: continuera' in background. Ricontrolla piu' tardi con Audit."
     }
     if (-not $p.HasExited) { return 0 }
@@ -1796,11 +1803,11 @@ function Invoke-Repair {
     if (-not $culture) { $culture = @(Get-OfficeLanguage) | ForEach-Object { $_ } | Select-Object -First 1 -ExpandProperty Lingua }
     if (-not $culture) { Stop-Script 6 "Lingua di Office non leggibile dal registro: usa Migra. Nulla e' stato modificato." }
     $force = if ($ForzaChiusura) { 'True' } else { 'False' }
-    $code = Invoke-C2RTool -ExeName 'OfficeClickToRun.exe' -Arguments "scenario=Repair platform=$($c2r.Piattaforma) culture=$culture RepairType=$type forceappshutdown=$force DisplayLevel=False"
+    $code = Invoke-C2RTool -ExeName 'OfficeClickToRun.exe' -Arguments "scenario=Repair platform=$($c2r.Piattaforma) culture=$culture RepairType=$type forceappshutdown=$force DisplayLevel=False" -RequireOffice:($type -eq 'FullRepair')
     if ($Simula) { return 0 }
     if ($code -ne 0 -and $code -ne 3010) { Stop-Script 6 "Riparazione terminata con errore ($code)." }
     $after = Get-OfficeC2R
-    if (-not $after -or $after.Prodotti.Count -eq 0) { Stop-Script 6 'Dopo la riparazione Office non risulta piu'' registrato: reinstallalo con Installa.' }
+    if (-not $after -or $after.Prodotti.Count -eq 0) { Stop-Script 6 "Dopo la riparazione Office non risulta piu' registrato. Riavvia il PC e reinstallalo con Installa, prodotto $($c2r.Prodotti -join ', ')." }
     if (-not $c2r.AggiornamentiAttivi -and $after.AggiornamentiAttivi) { Write-Log 'La riparazione ha riattivato gli aggiornamenti, che erano sospesi. Se serve, sospendili di nuovo.' 'WARN' }
     Write-Log "Riparazione $($RepairType.ToLowerInvariant()) terminata (versione $($after.Versione)). Apri un'app Office per conferma." 'OK'
     return $code
