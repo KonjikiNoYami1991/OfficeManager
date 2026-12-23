@@ -21,11 +21,13 @@
 
 .NOTES
     Nome:      Office-Manager-GUI.ps1
-    Versione:  1.1.0
+    Versione:  1.1.1
     Data:      2026-12-23
     Requisiti: Windows 10/11, Windows PowerShell 5.1, Office-Manager.ps1 3.1.0 o successivo.
 
     CHANGELOG
+      1.1.1 - 2026-12-23
+        Modificato: la stessa interfaccia e' contenuta anche in OfficeManager.exe. Nessun cambiamento nelle funzioni.
       1.1.0 - 2026-12-23
         Aggiunto:   pacchetto offline nella pagina Installa e sostituisci.
       1.0.0 - 2026-12-23
@@ -41,7 +43,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $AppName      = 'Office Manager'
-$GuiVersion   = '1.1.0'
+$GuiVersion   = '1.1.1'
 $GuiDate      = '2026-12-23'
 $EnginePath   = Join-Path $PSScriptRoot 'Office-Manager.ps1'
 $IconPath     = Join-Path $PSScriptRoot 'Office-Manager.ico'

@@ -20,9 +20,11 @@ if (@(Get-ChildItem -LiteralPath $env:ProgramData -Directory -Filter 'OfficeMana
 
 $defender = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
 if (Test-Path -LiteralPath $defender) {
-    & $defender -Scan -ScanType 3 -File $exe -DisableRemediation
-    # 2 = minaccia trovata, oppure Defender non utilizzabile su questa macchina: il testo sopra dice quale dei due
-    Write-Output "Microsoft Defender: codice $LASTEXITCODE"
+    $scan = & $defender -Scan -ScanType 3 -File $exe -DisableRemediation
+    $scan
+    # Il codice 2 vale sia per una minaccia sia per Defender non utilizzabile: decide il testo
+    if (($scan -join ' ') -match 'found \d+ threat|Threat\s+:') { Write-Output '[FALLITO] Microsoft Defender segnala il programma'; $failed++ }
+    elseif (($scan -join ' ') -notmatch 'no threats') { Write-Output "Controllo antivirus non riuscito (codice $LASTEXITCODE)." }
     $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
     if ($status) { Write-Output "Firme antivirus: $($status.AntivirusSignatureVersion) del $($status.AntivirusSignatureLastUpdated)" }
 }

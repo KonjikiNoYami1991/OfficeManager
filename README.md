@@ -34,8 +34,15 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 
 Per lavorare direttamente su un PC, senza riga di comando:
 
-1. scarica lo ZIP dell'[ultima versione](https://github.com/KonjikiNoYami1991/OfficeManager/releases/latest) (**Source code (zip)**) ed estrailo in una cartella;
-2. fai doppio clic su **`Avvia-OfficeManager.bat`** e conferma la richiesta di amministratore.
+1. scarica **`OfficeManager.exe`** dall'[ultima versione](https://github.com/KonjikiNoYami1991/OfficeManager/releases/latest);
+2. fai doppio clic e conferma la richiesta di amministratore. Non c'è nulla da installare.
+
+> [!NOTE]
+> Il programma non è firmato digitalmente, quindi Windows può mostrare «PC protetto da Windows»: scegli **Ulteriori informazioni** e poi **Esegui comunque**. Se è attivo Controllo intelligente delle app (Windows 11), il programma [può essere bloccato](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) senza possibilità di scelta. I criteri aziendali possono fare lo stesso.
+>
+> Per controllare di avere il file originale, confronta il risultato di `Get-FileHash OfficeManager.exe` con `OfficeManager.exe.sha256`, nella stessa pagina.
+
+In alternativa scarica **Source code (zip)**, estrailo e fai doppio clic su `Avvia-OfficeManager.bat`: si apre la stessa interfaccia.
 
 ![Panoramica, tema scuro](docs/img/panoramica-scuro.png)
 
@@ -43,7 +50,21 @@ Per lavorare direttamente su un PC, senza riga di comando:
 |---|---|
 | ![Installa e sostituisci, tema chiaro](docs/img/installa-chiaro.png) | ![Ripara e controlla, tema intermedio](docs/img/ripara-intermedio.png) |
 
-Ogni operazione che modifica il PC chiede conferma e si può prima provare con **Prova senza modificare**. La finestra non ha una logica propria: usa `Office-Manager.ps1`, che deve restare nella stessa cartella. In NinjaOne si continua a usare solo lo script, perché lì non c'è un desktop.
+Ogni operazione che modifica il PC chiede conferma e si può prima provare con **Prova senza modificare**. La finestra non ha una logica propria: usa `Office-Manager.ps1`, che il programma contiene già. In NinjaOne si continua a usare solo lo script, perché lì non c'è un desktop.
+
+<details>
+<summary>Com'è fatto il programma e come compilarlo</summary>
+
+`OfficeManager.exe` contiene gli stessi due script di questa pagina, leggibili e non offuscati. All'avvio li copia in una cartella temporanea di `ProgramData` accessibile solo agli amministratori, e la elimina alla chiusura. GitHub lo compila a ogni release dal codice pubblico ([rilascio.yml](.github/workflows/rilascio.yml)).
+
+Per compilarlo da te basta Windows, senza installare altro:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File programma\Compila.ps1
+```
+
+Il file viene creato nella cartella `uscita`.
+</details>
 
 ## Funzionalità
 

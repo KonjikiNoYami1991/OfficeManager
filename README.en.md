@@ -36,12 +36,21 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 To work directly on a PC without the command line (the interface is in Italian):
 
-1. download the ZIP of the [latest release](https://github.com/KonjikiNoYami1991/OfficeManager/releases/latest) (**Source code (zip)**) and extract it to a folder;
-2. double-click **`Avvia-OfficeManager.bat`** and accept the administrator prompt.
+1. download **`OfficeManager.exe`** from the [latest release](https://github.com/KonjikiNoYami1991/OfficeManager/releases/latest);
+2. double-click it and accept the administrator prompt. There is nothing to install.
+
+> [!NOTE]
+> The program is not digitally signed, so Windows may show "Windows protected your PC": choose **More info**, then **Run anyway**. If Smart App Control (Windows 11) is on, the program [may be blocked](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) with no way to continue. Company policies can do the same.
+>
+> To check that you have the original file, compare the output of `Get-FileHash OfficeManager.exe` with `OfficeManager.exe.sha256` on the same page.
+
+Alternatively, download **Source code (zip)**, extract it and double-click `Avvia-OfficeManager.bat`: it opens the same interface.
 
 ![Overview, dark theme](docs/img/panoramica-scuro.png)
 
-Every operation that changes the PC asks for confirmation and can be tried first with **Prova senza modificare** (dry run). The window has no logic of its own: it runs `Office-Manager.ps1`, which must stay in the same folder. In NinjaOne you keep using the script alone, since there is no desktop there.
+Every operation that changes the PC asks for confirmation and can be tried first with **Prova senza modificare** (dry run). The window has no logic of its own: it runs `Office-Manager.ps1`, which the program already contains. In NinjaOne you keep using the script alone, since there is no desktop there.
+
+`OfficeManager.exe` holds the same two readable scripts found here. It copies them to a temporary, administrators-only folder in `ProgramData` and deletes it on exit. GitHub builds it from the public code for every release; to build it yourself, run `programma\Compila.ps1` on Windows (no extra tools needed).
 
 ## Features
 
