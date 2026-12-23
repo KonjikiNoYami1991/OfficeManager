@@ -48,6 +48,12 @@ jobs:
       - name: Anteprime in inglese
         shell: cmd
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime\en" -Lingua en
+      - name: TEMP
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($n in 'Scuro-Home','Scuro-Offline','Chiaro-Install','Intermedio-Repair','Chiaro-Settings','Chiaro-Remove','Chiaro-License','Chiaro-Update','Chiaro-Modify','Chiaro-Conferma') {
+            $t=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\anteprime\en\$n.png")); for($i=0;$i -lt $t.Length;$i+=4000){ "IMG${n}:" + $t.Substring($i,[Math]::Min(4000,$t.Length-$i)) } }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
