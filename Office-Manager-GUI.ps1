@@ -768,7 +768,7 @@ function Update-View {
     $UI.HomeWhen.Text = $(if ($when) { (T "Dati letti il $(([datetime]$when).ToString('dd/MM/yyyy')) alle $(([datetime]$when).ToString('HH:mm'))" "Data read on $(([datetime]$when).ToString('d MMM yyyy', [Globalization.CultureInfo]::InvariantCulture)) at $(([datetime]$when).ToString('HH:mm'))") } else { (T 'Lettura dei dati in corso.' 'Reading data.') })
     if ($hasOffice) {
         $UI.OfficeName.Text = (@($prods | ForEach-Object { Get-ProductLabel $_ }) -join ' + ')
-        $UI.OfficeSub.Text = "$(if ((Get-Prop $office 'Piattaforma') -eq 'x86') { '32 bit' } else { '64 bit' }), $($prods -join ', ')"
+        $UI.OfficeSub.Text = "$(if ((Get-Prop $office 'Piattaforma') -eq 'x86') { T '32 bit' '32-bit' } else { T '64 bit' '64-bit' }), $($prods -join ', ')"
     }
     elseif ($msi.Count -gt 0) { $UI.OfficeName.Text = (T 'Office di vecchio tipo (MSI)' 'Older type of Office (MSI)'); $UI.OfficeSub.Text = (@($msi | ForEach-Object { $_.Nome }) -join ', ') }
     elseif ($s) { $UI.OfficeName.Text = (T 'Nessun Office installato' 'No Office installed'); $UI.OfficeSub.Text = (T 'Apri "Installa e sostituisci" per installare il prodotto della tua licenza.' 'Open "Install and replace" to install the product you have a license for.') }
@@ -1176,13 +1176,13 @@ $Window.Add_Closing({
 function Get-SampleState {
     return [pscustomobject]@{
         Data = '2026-12-23T09:30:00'
-        Hardware = [pscustomobject]@{ Hostname = 'PC-UFFICIO-01'; UtenteConnesso = 'UFFICIO\utente'; Produttore = 'Contoso'; Modello = 'Desktop 100'; SerialeBIOS = 'ABC123'; SistemaOperativo = 'Microsoft Windows 11 Pro (64 bit)'; IndirizzoIP = '192.0.2.10'; IndirizzoMAC = '00:00:5E:00:53:01' }
+        Hardware = [pscustomobject]@{ Hostname = (T 'PC-UFFICIO-01' 'PC-OFFICE-01'); UtenteConnesso = (T 'UFFICIO\utente' 'OFFICE\user'); Produttore = 'Contoso'; Modello = 'Desktop 100'; SerialeBIOS = 'ABC123'; SistemaOperativo = 'Microsoft Windows 11 Pro (64-bit)'; IndirizzoIP = '192.0.2.10'; IndirizzoMAC = '00:00:5E:00:53:01' }
         Office = [pscustomobject]@{ Prodotti = @('O365BusinessRetail', 'VisioPro2024Volume'); Piattaforma = 'x64'; Versione = '16.0.12345.12345'; Canale = 'Current'; AggiornamentiAttivi = $true; VersioneBloccata = ''
             AppEscluse = @([pscustomobject]@{ Prodotto = 'O365BusinessRetail'; App = 'groove' }, [pscustomobject]@{ Prodotto = 'O365BusinessRetail'; App = 'lync' }) }
         Lingue = @([pscustomobject]@{ Prodotto = 'O365BusinessRetail'; Lingua = 'it-it' }, [pscustomobject]@{ Prodotto = 'O365BusinessRetail'; Lingua = 'en-us' })
         Msi = @()
         Licenze = @([pscustomobject]@{ Nome = 'Office 24, Office24VisioPro2024VL_MAK_AE edition'; Tipo = 'Volume MAK'; Ultime5 = '7KXYZ'; Stato = 'Notifica (non attivato)'; ProdottoId = 'VisioPro2024Volume' })
-        LicenzeM365 = @([pscustomobject]@{ Product = 'O365BusinessRetail'; LicenseState = 'Licensed'; Email = 'utente@contoso.com' })
+        LicenzeM365 = @([pscustomobject]@{ Product = 'O365BusinessRetail'; LicenseState = 'Licensed'; Email = (T 'utente@contoso.com' 'user@contoso.com') })
         Diagnosi = @([pscustomobject]@{ Controllo = (T 'Servizio Click-to-Run' 'Click-to-Run service'); Esito = 'OK'; Dettaglio = (T 'Stato: Running' 'Status: Running') }, [pscustomobject]@{ Controllo = (T 'Attivazione' 'Activation'); Esito = 'ATTENZIONE'; Dettaglio = (T 'Non attivate: ...7KXYZ' 'Not activated: ...7KXYZ') }, [pscustomobject]@{ Controllo = (T 'Rete di distribuzione Office' 'Office distribution network'); Esito = 'ERRORE'; Dettaglio = (T 'officecdn.microsoft.com non raggiungibile.' 'officecdn.microsoft.com not reachable.') })
     }
 }
@@ -1252,8 +1252,8 @@ if ($TestMode) {
         $problems = @(Test-Interface)
         $script:State = Get-SampleState
         Update-View
-        Set-Status 'Ok' 'Pronto' 'Tutto letto.'
-        $UI.LogBox.Text = "[2026-12-23 09:30:00] [STEP  ] --- AUDIT: installazioni Office ---`r`n[2026-12-23 09:30:01] [OK    ] Click-to-Run: O365BusinessRetail, VisioPro2024Volume"
+        Set-Status 'Ok' (T 'Pronto' 'Ready') (T 'Tutto letto.' 'All data read.')
+        $UI.LogBox.Text = "[2026-12-23 09:30:00] [STEP  ] --- AUDIT: $(T 'installazioni Office' 'Office installations') ---`r`n[2026-12-23 09:30:01] [OK    ] Click-to-Run: O365BusinessRetail, VisioPro2024Volume"
         if ($Selftest -and $isAdmin) {
             # Percorso completo con il motore vero: conferma, simulazione, poi lettura dei dati
             Request-Action @{ azione = 'Installa'; prodottoOffice = 'O365BusinessRetail' } 'Installa Office' '' 'Installa'
@@ -1286,7 +1286,7 @@ if ($TestMode) {
                 $UI.ModeInstall.IsChecked = $true
                 $UI.TxtFolder.Text = ''
                 $UI.NavUpdate.IsChecked = $true
-                Request-Action @{ azione = 'Aggiorna' } 'Aggiorna Office' 'Scarico e installo l''ultima versione del canale attuale.' 'Aggiorna'
+                Request-Action @{ azione = 'Aggiorna' } (T 'Aggiorna Office' 'Update Office') (T 'Scarico e installo l''ultima versione del canale attuale.' 'I will download and install the latest version of the current channel.') (T 'Aggiorna' 'Update')
                 Save-Preview (Join-Path $Anteprima "$t-Conferma.png")
                 Close-Dialog 'Annulla'
             }

@@ -1,8 +1,10 @@
 <!--
-  Office LTSC Professional Plus 2024 (volume) - 64 bit - Italiano - rimuove le vecchie versioni MSI
-  Equivalente a: Office-Manager.ps1 -Azione Installa -ProdottoOffice ProPlus2024Volume -RimuoviMsi
+  Office LTSC Professional Plus 2024 (volume) - 64 bit - Italiano / Italian - rimuove le vecchie versioni MSI / removes old MSI versions
+  Equivalente a / same as: Office-Manager.ps1 -Azione Installa -ProdottoOffice ProPlus2024Volume -RimuoviMsi
+    Office-Manager.ps1 -Action Install -Product ProPlus2024Volume -RemoveMsi
   Uso manuale / manual use:  setup.exe /configure install-ProPlus2024Volume.xml
   Attivazione: metodo previsto dal contratto volume (KMS aziendale autorizzato o MAK).
+  Activation: method set by your volume agreement (authorized organization KMS or MAK).
 -->
 <Configuration>
   <Add OfficeClientEdition="64" Channel="PerpetualVL2024">

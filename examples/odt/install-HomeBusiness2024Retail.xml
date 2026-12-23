@@ -1,6 +1,7 @@
 <!--
-  Office Home & Business 2024 (retail) - 64 bit - Italiano
-  Equivalente a: Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2024Retail
+  Office Home & Business 2024 (retail) - 64 bit - Italiano / Italian
+  Equivalente a / same as: Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2024Retail
+    Office-Manager.ps1 -Action Install -Product HomeBusiness2024Retail
   Uso manuale / manual use:  setup.exe /configure install-HomeBusiness2024Retail.xml
 -->
 <Configuration>

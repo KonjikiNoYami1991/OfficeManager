@@ -31,6 +31,7 @@
 | 16 | Lingua Modifica | `linguaModifica` | String/Text | ❌ | *(vuoto · empty)* |
 | 17 | Versione Pulizia | `versionePulizia` | Drop-down | ❌ | *(nessuno · none)* |
 | 18 | Cartella Offline | `cartellaOffline` | String/Text | ❌ | *(vuoto · empty)* |
+| 19 | Lingua Messaggi | `linguaMessaggi` | Drop-down | ❌ | *(nessuno · none)* |
 
 🇮🇹 Sono 18 variabili: NinjaOne ne consente al massimo 20 per script. Puoi ometterne qualcuna (es. `urlOdt`, `chiaveProdotto`): lo script usa i valori predefiniti. L'unica indispensabile è **Azione**.
 🇬🇧 That's 18 variables: NinjaOne allows up to 20 per script. You can leave some out (e.g. `urlOdt`, `chiaveProdotto`): the script falls back to its defaults. The only essential one is **Azione**.
@@ -198,12 +199,38 @@
 | **Default** | *(vuoto · empty)* |
 | **Description** | 🇮🇹 Cartella dei pacchetti offline, con barre dritte: D:/Office oppure //server/office · 🇬🇧 Offline package folder, with forward slashes: D:/Office or //server/office |
 
+### 19. Lingua Messaggi
+| | |
+|---|---|
+| **Type** | Drop-down |
+| **Mandatory** | ❌ |
+| **Options** | `Italiano` · `English` · `Auto` |
+| **Default** | *(nessuno = italiano · none = Italian)* |
+| **Description** | 🇮🇹 Lingua dell'output, del registro e del Custom Field. Auto = quella di Windows · 🇬🇧 Language of the output, log and Custom Field. Auto = the Windows one |
+
+🇬🇧 For English output set `English` as the default. Action names and values can be written in English too:
+
+| Italiano | English | Italiano | English |
+|---|---|---|---|
+| `Audit` | `Audit` | `CambiaCanale` | `ChangeChannel` |
+| `RimuoviChiave` | `RemoveKey` | `CambiaVersione` | `ChangeVersion` |
+| `Disinstalla` | `Uninstall` | `SospendiAggiornamenti` | `PauseUpdates` |
+| `Installa` | `Install` | `RiprendiAggiornamenti` | `ResumeUpdates` |
+| `Migra` | `Migrate` | `AggiungiLingua` | `AddLanguage` |
+| `Ripara` | `Repair` | `RimuoviLingua` | `RemoveLanguage` |
+| `Diagnostica` | `Diagnose` | `ModificaApp` | `ChangeApps` |
+| `AttivaChiave` | `ActivateKey` | `RimuoviProdotto` | `RemoveProduct` |
+| `AzzeraAttivazione` | `ResetActivation` | `PulisciResidui` | `DeepClean` |
+| `Aggiorna` | `Update` | `PreparaOffline` | `PrepareOffline` |
+| `Rileva` | `Detect` | `TUTTE`, `Tutte` | `ALL`, `All` |
+| `Nessuna` | `None` | `Rapida`, `Completa` | `Quick`, `Full` |
+
 ---
 
 ## Verifica · Check
 
 🇮🇹 Dopo aver creato le variabili, esegui lo script su un PC di prova con **Azione = Audit** e **Simulazione** spuntata: nel log devono comparire l'azione e le impostazioni lette. Se lo script dice "Azione non specificata", il nome della variabile d'ambiente non coincide con `azione`.
 
-🇬🇧 After creating the variables, run the script on a test PC with **Azione = Audit** and **Simulazione** ticked: the log should show the action and the settings it read. If the script says "Azione non specificata" (no action specified), the environment variable name doesn't match `azione`.
+🇬🇧 After creating the variables, run the script on a test PC with **Azione = Audit** and **Simulazione** ticked: the log should show the action and the settings it read. If the script says "Azione non specificata" ("Action not set" in English), the environment variable name doesn't match `azione`.
 
 🇮🇹 Fonti · 🇬🇧 Sources: [NinjaOne – Using variables in scripts](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/using-variables-automation-scripts/) · [NinjaOne – Script variable types](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/automation-script-variable-types/)

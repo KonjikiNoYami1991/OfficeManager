@@ -14,6 +14,7 @@ Funziona con **Office 2019, 2021 e 2024** (Retail e Volume/LTSC) e con **Microso
 
 - [Interfaccia grafica](#interfaccia-grafica)
 - [Funzionalità](#funzionalità)
+- [Lingua](#lingua)
 - [Requisiti](#requisiti)
 - [Configurazione in NinjaOne](#configurazione-in-ninjaone)
 - [Azioni](#azioni)
@@ -92,6 +93,16 @@ Accorgimenti per l'uso in produzione:
 - **Mai riavvii automatici**: se serve un riavvio, lo script lo segnala con il codice `3010`.
 - **Robusto**: rilancio automatico a 64 bit, mutex contro le esecuzioni parallele, TLS 1.2 forzato, controllo dello spazio su disco.
 
+## Lingua
+
+| Dove | Come |
+|---|---|
+| Interfaccia | Segue Windows. Si cambia in **Impostazioni → Lingua** |
+| Riga di comando | Segue Windows, oppure `-LinguaMessaggi Italiano` |
+| NinjaOne (SYSTEM) | **Italiano, finché non imposti `linguaMessaggi` su `English`**: le automazioni create prima della versione 3.2.0 continuano a leggere gli stessi testi |
+
+Con Windows in una lingua diversa dall'italiano si usa l'inglese. Codici di uscita e `stato.json` sono uguali nelle due lingue. Azioni, parametri e valori si possono scrivere anche in inglese ([elenco](README.en.md#command-line-usage)); le variabili NinjaOne hanno solo il nome italiano.
+
 ## Requisiti
 
 - Windows 10/11 o Windows Server 2016 e successivi
@@ -126,6 +137,7 @@ Accorgimenti per l'uso in produzione:
 | Lingua Modifica | `linguaModifica` | String | es. `en-us` |
 | Versione Pulizia | `versionePulizia` | Dropdown | `Tutte`, `M365`, `2024`, `2021`, `2019`, `2016`, `2013`, `2010`, `2007` |
 | Cartella Offline | `cartellaOffline` | String | es. `D:/Office` o `//server/office`, con barre dritte |
+| Lingua Messaggi | `linguaMessaggi` | Dropdown | `Italiano` o `English`: lingua dell'output e del registro |
 | Simulazione | `simulazione` | Checkbox | nessuna modifica, solo anteprima |
 
 > NinjaOne non accetta alcuni caratteri speciali nelle variabili di testo (tra cui `| & ; $ > < \` ! \`): nessuno dei valori sopra li richiede.

@@ -1,6 +1,7 @@
 <!--
-  Microsoft 365 Apps for business - 64 bit - lingua del sistema operativo - Monthly Enterprise Channel
-  Equivalente a: Office-Manager.ps1 -Azione Installa -ProdottoOffice O365BusinessRetail -CanaleAggiornamento MonthlyEnterprise -Lingua MatchOS
+  Microsoft 365 Apps for business - 64 bit - lingua del sistema operativo / Windows language - Monthly Enterprise Channel
+  Equivalente a / same as: Office-Manager.ps1 -Azione Installa -ProdottoOffice O365BusinessRetail -CanaleAggiornamento MonthlyEnterprise -Lingua MatchOS
+    Office-Manager.ps1 -Action Install -Product O365BusinessRetail -Channel MonthlyEnterprise -OfficeLanguage MatchOS
   Uso manuale / manual use:  setup.exe /configure install-M365Business.xml
 -->
 <Configuration>

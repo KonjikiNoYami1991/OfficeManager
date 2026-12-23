@@ -8,7 +8,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 > ⚖️ **Genuine licenses only.** The script installs Office with Microsoft's official Office Deployment Tool, reads and removes keys that are already on the machine and, if you provide one, uses a regular product key. **It does not contain or support activators, unauthorized KMS or any other tool to bypass licensing.** A valid license is always required to use Office.
 
-> 🇮🇹 The script's actions, parameters, NinjaOne variable names and log messages are in **Italian**. Use them exactly as shown below (e.g. `Installa` = Install, `Disinstalla` = Uninstall).
+> 🇮🇹 The script's actions, parameters, NinjaOne variable names and log messages are in **Italian**. Use them exactly as shown below (e.g. `Install` = Install, `Uninstall` = Uninstall).
 
 ---
 
@@ -16,6 +16,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 - [Graphical interface](#graphical-interface)
 - [Features](#features)
+- [Language](#language)
 - [Requirements](#requirements)
 - [NinjaOne setup](#ninjaone-setup)
 - [Actions](#actions)
@@ -34,7 +35,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 ## Graphical interface
 
-To work directly on a PC without the command line (the interface is in Italian):
+To work directly on a PC, without the command line:
 
 1. download **`OfficeManager.exe`** from the [latest release](https://github.com/KonjikiNoYami1991/OfficeManager/releases/latest);
 2. double-click it and accept the administrator prompt. There is nothing to install.
@@ -46,9 +47,13 @@ To work directly on a PC without the command line (the interface is in Italian):
 
 Alternatively, download **Source code (zip)**, extract it and double-click `Avvia-OfficeManager.bat`: it opens the same interface.
 
-![Overview, dark theme](docs/img/panoramica-scuro.png)
+![Overview, dark theme](docs/img/en/overview-dark.png)
 
-Every operation that changes the PC asks for confirmation and can be tried first with **Prova senza modificare** (dry run). The window has no logic of its own: it runs `Office-Manager.ps1`, which the program already contains. In NinjaOne you keep using the script alone, since there is no desktop there.
+| Light theme | Medium theme |
+|---|---|
+| ![Install and replace, light theme](docs/img/en/install-light.png) | ![Repair and check, medium theme](docs/img/en/repair-medium.png) |
+
+Every operation that changes the PC asks for confirmation and can be tried first with **Try without changes**. The window has no logic of its own: it runs `Office-Manager.ps1`, which the program already contains. In NinjaOne you keep using the script alone, since there is no desktop there.
 
 `OfficeManager.exe` holds the same two readable scripts found here. It copies them to a temporary, administrators-only folder in `ProgramData` and deletes it on exit. GitHub builds it from the public code for every release; to build it yourself, run `programma\Compila.ps1` on Windows (no extra tools needed).
 
@@ -57,7 +62,7 @@ Every operation that changes the PC asks for confirmation and can be tried first
 | | |
 |---|---|
 | 🔍 **Audit** | Machine fingerprint (manufacturer, model, BIOS serial, MAC/IP, logged-on user), Office Click-to-Run and MSI products, Office licenses with the **last 5 characters of the key** and activation status |
-| 🔑 **Key removal** | Removes a specific key (last 5 characters) or **ALL** of them (`TUTTE`), then verifies it is really gone |
+| 🔑 **Key removal** | Removes a specific key (last 5 characters) or **ALL** of them (`ALL`), then verifies it is really gone |
 | 🧹 **Uninstall** | Removes every Click-to-Run product via ODT and reports any leftover MSI Office |
 | 📦 **Install** | Any ODT-supported Product ID, language, architecture, excluded apps, optional product key |
 | 🔁 **Migration** | Replaces the old Office with the new one in a single run, downloading the new one first: if anything fails before the swap, the PC is never left without Office |
@@ -78,40 +83,51 @@ Built for production:
 - **Never reboots**: when a restart is needed, it reports it with exit code `3010`.
 - **Robust**: automatic relaunch in 64-bit, mutex against parallel runs, TLS 1.2 enforced, disk space check.
 
+## Language
+
+| Where | How |
+|---|---|
+| Interface | Follows Windows. Change it in **Settings → Language** |
+| Command line | Follows Windows, or `-MessageLanguage English` |
+| NinjaOne (SYSTEM) | **Italian unless you set `linguaMessaggi` to `English`**, so automations created before version 3.2.0 keep reading the same text |
+
+Any Windows language other than Italian gets English. Exit codes and `stato.json` are the same in both languages. NinjaOne variable names are Italian only.
+
 ## Requirements
 
 - Windows 10/11 or Windows Server 2016 and later
 - Windows PowerShell 5.1 (NinjaOne's default)
 - Running as **SYSTEM** or administrator
-- For `Installa`, `Disinstalla` and `Migra`: HTTPS access to `www.microsoft.com`, `download.microsoft.com`, `officecdn.microsoft.com` and the Office CDN
+- For `Install`, `Uninstall` and `Migrate`: HTTPS access to `www.microsoft.com`, `download.microsoft.com`, `officecdn.microsoft.com` and the Office CDN
 
 ## NinjaOne setup
 
 1. **Administration → Library → Automation → Add → New Script**
 2. Language **PowerShell**, Operating System **Windows**, Architecture **All**, Run As **System**
 3. Paste the contents of [`Office-Manager.ps1`](Office-Manager.ps1)
-4. Add the **Script Variables** below (step-by-step guide with type, options and defaults for each: [`examples/ninjaone-script-variables.md`](examples/ninjaone-script-variables.md)). NinjaOne passes them as environment variables, whose name is the display name in *camelCase* (e.g. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). If you pick different display names, make sure the resulting environment variable matches the one in the table. NinjaOne always passes a drop-down's default value: that's why the defaults are `Rileva` (detect), which lets the script decide.
-5. Set a suitable **timeout**: the install downloads several GB (at least 60 minutes recommended for `Installa` and `Migra`).
+4. Add the **Script Variables** below (step-by-step guide with type, options and defaults for each: [`examples/ninjaone-script-variables.md`](examples/ninjaone-script-variables.md)). NinjaOne passes them as environment variables, whose name is the display name in *camelCase* (e.g. "Ultime Cinque Cifre" → `$env:ultimeCinqueCifre`). If you pick different display names, make sure the resulting environment variable matches the one in the table. NinjaOne always passes a drop-down's default value: that's why the defaults are `Detect`, which lets the script decide.
+5. Set a suitable **timeout**: the install downloads several GB (at least 60 minutes recommended for `Install` and `Migrate`).
 
 | Variable name (display) | Environment variable | Type | Values / default |
 |---|---|---|---|
-| Azione | `azione` | Dropdown, **mandatory** | `Audit`, `RimuoviChiave` (remove key), `Disinstalla` (uninstall), `Installa` (install), `Migra` (migrate) |
-| Ultime Cinque Cifre | `ultimeCinqueCifre` | String | 5 characters, or `TUTTE` (all) |
-| Prodotto Office | `prodottoOffice` | Dropdown or String | default `Rileva` (detect: same product as the license on the PC) |
+| Azione | `azione` | Dropdown, **mandatory** | `Audit`, `RemoveKey`, `Uninstall`, `Install`, `Migrate` and the [maintenance actions](#maintenance-actions) |
+| Ultime Cinque Cifre | `ultimeCinqueCifre` | String | 5 characters, or `ALL` |
+| Prodotto Office | `prodottoOffice` | Dropdown or String | default `Detect` (same product as the license on the PC) |
 | Canale Aggiornamento | `canaleAggiornamento` | Dropdown | empty = automatic |
 | Lingua | `lingua` | String | default `it-it` (also `en-us`, `MatchOS`, …) |
-| Architettura | `architettura` | Dropdown | `Rileva` (default: same as the installed Office, otherwise 64), `64` or `32` |
+| Architettura | `architettura` | Dropdown | `Detect` (default: same as the installed Office, otherwise 64), `64` or `32` |
 | App Escluse | `appEscluse` | String | default `OneDrive,Lync` |
 | Chiave Prodotto | `chiaveProdotto` | String | optional, `XXXXX-XXXXX-XXXXX-XXXXX-XXXXX` |
 | Chiudi App Office | `chiudiAppOffice` | Checkbox | closes open Word/Excel (⚠️ possible data loss) |
 | Rimuovi MSI | `rimuoviMsi` | Checkbox | removes old MSI Office versions during install |
 | Campo Personalizzato | `campoPersonalizzato` | String | name of a text custom field |
 | Url Odt | `urlOdt` | String | alternative ODT link, Microsoft domains only |
-| Tipo Riparazione | `tipoRiparazione` | Dropdown | `Rapida` (quick, default), `Completa` (full) |
+| Tipo Riparazione | `tipoRiparazione` | Dropdown | `Quick` (default), `Full` |
 | Versione Office | `versioneOffice` | String | e.g. `16.0.12345.12345` |
 | Lingua Modifica | `linguaModifica` | String | e.g. `en-us` |
-| Versione Pulizia | `versionePulizia` | Dropdown | `Tutte` (all), `M365`, `2024`, `2021`, `2019`, `2016`, `2013`, `2010`, `2007` |
+| Versione Pulizia | `versionePulizia` | Dropdown | `All`, `M365`, `2024`, `2021`, `2019`, `2016`, `2013`, `2010`, `2007` |
 | Cartella Offline | `cartellaOffline` | String | e.g. `D:/Office` or `//server/office`, with forward slashes |
+| Lingua Messaggi | `linguaMessaggi` | Dropdown | `English` or `Italiano`: language of the output and log |
 | Simulazione | `simulazione` | Checkbox | dry run, no changes |
 
 > NinjaOne rejects some special characters in text variables (including `| & ; $ > < \` ! \`): none of the values above need them.
@@ -122,23 +138,23 @@ Built for production:
 
 ### Audit
 Read-only. Great as a scheduled task together with `campoPersonalizzato`, to keep an inventory of each PC's Office keys in NinjaOne, for example:
-`Office 19 - 7KXYZ - Attivato - 2026-11-30 14:30`
+`Office 19 - 7KXYZ - Activated - 2026-11-30 14:30`
 
-### RimuoviChiave (remove key)
+### RemoveKey
 Requires `ultimeCinqueCifre`. The script:
 - does nothing if there is no Office key on the PC (exit code `0`);
 - stops with exit code `10` and lists the keys found if the requested one is not there, so a typo never looks like a success;
-- with `TUTTE` removes every Office key.
+- with `ALL` removes every Office key.
 
 > Removing a key locally **does not notify Microsoft**. For retail licenses tied to a Microsoft account, moving them to another PC follows Microsoft's activation rules.
 
-### Disinstalla (uninstall)
+### Uninstall
 ODT with `<Remove All="TRUE" />`. It removes **Click-to-Run Office only**: MSI installs (Office 2016 and earlier from DVD or volume media) are reported, not removed.
 
-### Installa (install)
-Builds the ODT configuration, validates it and runs it. If the product is already installed, it does nothing. If Office is already on the PC, it only installs when the combination is consistent (see [License protection](#license-protection)), otherwise it tells you to use `Migra`. With `architettura = Rileva` (default) it uses the installed one. At the end it reports the license status. Without a product key, the user activates at first launch with the Microsoft account the license belongs to.
+### Install
+Builds the ODT configuration, validates it and runs it. If the product is already installed, it does nothing. If Office is already on the PC, it only installs when the combination is consistent (see [License protection](#license-protection)), otherwise it tells you to use `Migrate`. With `architettura = Detect` (default) it uses the installed one. At the end it reports the license status. Without a product key, the user activates at first launch with the Microsoft account the license belongs to.
 
-### Migra (migrate)
+### Migrate
 Replaces the installed Office with the one set in `prodottoOffice`, in an order designed to **never leave the PC without Office** because of a foreseeable problem:
 
 | Phase | What it does | If it fails |
@@ -146,11 +162,11 @@ Replaces the installed Office with the one set in `prodottoOffice`, in an order 
 | 1. Checks | Verifies the given key, at least **10 GB** free, Office apps closed. No changes | Stops, nothing was touched |
 | 2. ODT | Downloads the Office Deployment Tool and verifies its Microsoft signature | Stops, nothing was touched |
 | 3. Download | Downloads the **whole** new Office to `C:\ProgramData\OfficeManager\Source` | Stops, **the old Office is left intact** |
-| 4. Swap | Uninstalls the old Office and installs the new one **from the local copy**, without relying on the network | The local copy is kept: just run `Migra` again |
+| 4. Swap | Uninstalls the old Office and installs the new one **from the local copy**, without relying on the network | The local copy is kept: just run `Migrate` again |
 | 5. Key | Only after a successful install, removes the old key (`ultimeCinqueCifre`) | Exit code `11` |
 
-- The keys to remove are fixed in phase 1: with `TUTTE`, the new Office's key is never touched.
-- If the uninstall needs a restart, the script stops with `3010`: after rebooting, just **run `Migra` again with the same variables**; it reuses the local copy without downloading again.
+- The keys to remove are fixed in phase 1: with `ALL`, the new Office's key is never touched.
+- If the uninstall needs a restart, the script stops with `3010`: after rebooting, just **run `Migrate` again with the same variables**; it reuses the local copy without downloading again.
 - If the new product is already the only one installed, it does nothing.
 - The local copy is deleted after a successful install, and in any case after 7 days.
 - With `simulazione` it shows every phase and also checks that ODT can be downloaded, but does not download Office.
@@ -163,40 +179,40 @@ They apply to an installed Click-to-Run Office. All of them honour `simulazione`
 
 | Action | What it does | Variables |
 |---|---|---|
-| `Diagnostica` | Checks service, files, licenses, policies, network, disk space, pending reboots and crashes. Read-only | |
-| `Ripara` | Repair: `Rapida` (quick, in place) or `Completa` (full, downloads Office again) | `tipoRiparazione` |
-| `AttivaChiave` | Installs **your own** key into an existing Office and activates it with Microsoft | `chiaveProdotto` |
-| `AzzeraAttivazione` | Resets Microsoft 365 activation for the users signed in to the PC: tokens, identities, Office credentials and subscription keys. Other licenses stay | |
-| `Aggiorna` | Starts an update now | |
-| `CambiaCanale` | Changes the channel (Microsoft 365 only: it is fixed for 2019/2021/2024) | `canaleAggiornamento` |
-| `CambiaVersione` | Moves Office to an exact build and pins it, e.g. to roll back | `versioneOffice` |
-| `SospendiAggiornamenti`, `RiprendiAggiornamenti` | Pauses and resumes updates. Resuming also clears the pinned build | |
-| `AggiungiLingua`, `RimuoviLingua` | Adds or removes a language without reinstalling. The last language cannot be removed | `linguaModifica` |
-| `ModificaApp` | Adds or removes single apps: `appEscluse` is the full new exclusion list, `Nessuna` for none | `appEscluse` |
-| `RimuoviProdotto` | Removes a single product, e.g. Visio | `prodottoOffice` |
-| `PulisciResidui` | Removes all of Office (`Tutte`) or a single version, with its keys. `Tutte` also removes leftovers and saved sign-ins | `versionePulizia` |
-| `PreparaOffline` | Downloads an Office package without installing anything on this PC. Running it again only downloads new files | `cartellaOffline`, `prodottoOffice`, `lingua`, `architettura`, `canaleAggiornamento` |
+| `Diagnose` | Checks service, files, licenses, policies, network, disk space, pending reboots and crashes. Read-only | |
+| `Repair` | Repair: `Quick` (in place) or `Full` (downloads Office again) | `tipoRiparazione` |
+| `ActivateKey` | Installs **your own** key into an existing Office and activates it with Microsoft | `chiaveProdotto` |
+| `ResetActivation` | Resets Microsoft 365 activation for the users signed in to the PC: tokens, identities, Office credentials and subscription keys. Other licenses stay | |
+| `Update` | Starts an update now | |
+| `ChangeChannel` | Changes the channel (Microsoft 365 only: it is fixed for 2019/2021/2024) | `canaleAggiornamento` |
+| `ChangeVersion` | Moves Office to an exact build and pins it, e.g. to roll back | `versioneOffice` |
+| `PauseUpdates`, `ResumeUpdates` | Pauses and resumes updates. Resuming also clears the pinned build | |
+| `AddLanguage`, `RemoveLanguage` | Adds or removes a language without reinstalling. The last language cannot be removed | `linguaModifica` |
+| `ChangeApps` | Adds or removes single apps: `appEscluse` is the full new exclusion list, `None` for none | `appEscluse` |
+| `RemoveProduct` | Removes a single product, e.g. Visio | `prodottoOffice` |
+| `DeepClean` | Removes all of Office (`All`) or a single version, with its keys. `All` also removes leftovers and saved sign-ins | `versionePulizia` |
+| `PrepareOffline` | Downloads an Office package without installing anything on this PC. Running it again only downloads new files | `cartellaOffline`, `prodottoOffice`, `lingua`, `architettura`, `canaleAggiornamento` |
 
 ### Offline install
 
-![Offline package, dark theme](docs/img/offline-scuro.png)
+![Offline package, dark theme](docs/img/en/offline-dark.png)
 
-1. On a PC with Internet: `PreparaOffline` with `cartellaOffline` and the product you want.
-2. On the other PCs: `Installa` or `Migra` with the same `cartellaOffline` and the **same** product, language, architecture and channel. If the right package is missing, the script stops and lists the ones that are ready.
+1. On a PC with Internet: `PrepareOffline` with `cartellaOffline` and the product you want.
+2. On the other PCs: `Install` or `Migrate` with the same `cartellaOffline` and the **same** product, language, architecture and channel. If the right package is missing, the script stops and lists the ones that are ready.
 
 After the install, updates come from the Internet as usual. For a network folder used by NinjaOne (SYSTEM), give read access to the domain's **computer accounts**. Only administrators should be able to write to the folder.
 
 ## Typical scenarios with 2019 and 2021 licenses
 
-For organizations that keep using Office 2019 Home & Business or Office 2021 Professional Plus because they don't have newer licenses. With `prodottoOffice = Rileva` (default) the script reinstalls **the same product as the license on the PC**, with no risk of installing a different one.
+For organizations that keep using Office 2019 Home & Business or Office 2021 Professional Plus because they don't have newer licenses. With `prodottoOffice = Detect` (default) the script reinstalls **the same product as the license on the PC**, with no risk of installing a different one.
 
 | Scenario | How |
 |---|---|
-| **Inventory**: which PC has which license | Scheduled `Audit` (or `Recupera`) with `campoPersonalizzato`. It also shows the exact Product ID, e.g. `HomeBusiness2019Retail` or `ProPlus2021Volume` |
-| **Move a license from an old PC to a new one** | Old PC: `Audit`, then `RimuoviChiave` (or `Disattiva`) with the last 5 characters, then `Disinstalla`. New PC: `Installa` with the Product ID read by Audit and, if needed, `chiaveProdotto` |
-| **Reinstall or repair Office** | `Disinstalla`, then `Installa` with `Rileva` |
-| **Switch from 32 to 64 bit keeping the license** | `Migra` with `Rileva` and `architettura = 64`: the product's key is not touched |
-| **Move to Office 2024 once you have the licenses** | `Migra` with `prodottoOffice = HomeBusiness2024Retail` (or the product you bought) and the old key's `ultimeCinqueCifre` |
+| **Inventory**: which PC has which license | Scheduled `Audit` with `campoPersonalizzato`. It also shows the exact Product ID, e.g. `HomeBusiness2019Retail` or `ProPlus2021Volume` |
+| **Move a license from an old PC to a new one** | Old PC: `Audit`, then `RemoveKey` with the last 5 characters, then `Uninstall`. New PC: `Install` with the Product ID read by Audit and, if needed, `chiaveProdotto` |
+| **Reinstall or repair Office** | `Uninstall`, then `Install` with `Detect` |
+| **Switch from 32 to 64 bit keeping the license** | `Migrate` with `Detect` and `architettura = 64`: the product's key is not touched |
+| **Move to Office 2024 once you have the licenses** | `Migrate` with `prodottoOffice = HomeBusiness2024Retail` (or the product you bought) and the old key's `ultimeCinqueCifre` |
 
 > ⚠️ Before removing a Retail key, make sure you have the **full key** or the Microsoft account it's tied to: only the last 5 characters can be read from the PC. For MAK keys, every new activation consumes one activation from your agreement.
 
@@ -224,20 +240,35 @@ The full list of Product IDs is in [Microsoft's documentation](https://learn.mic
 The script also works outside NinjaOne, from an elevated PowerShell prompt:
 
 ```powershell
-.\Office-Manager.ps1 -Azione Audit
+.\Office-Manager.ps1 -Action Audit
 ```
 
 ```powershell
-.\Office-Manager.ps1 -Azione RimuoviChiave -UltimeCinqueCifre 7KXYZ -Simulazione
+.\Office-Manager.ps1 -Action RemoveKey -LastFive 7KXYZ -DryRun
 ```
 
 ```powershell
-.\Office-Manager.ps1 -Azione Installa -ProdottoOffice ProPlus2024Volume -Lingua en-us -AppEscluse "Lync,Groove"
+.\Office-Manager.ps1 -Action Install -Product ProPlus2024Volume -OfficeLanguage en-us -ExcludedApps "Lync,Groove"
 ```
 
 ```powershell
-.\Office-Manager.ps1 -Azione Migra -UltimeCinqueCifre TUTTE -ProdottoOffice HomeBusiness2024Retail -ChiudiAppOffice
+.\Office-Manager.ps1 -Action Migrate -LastFive ALL -Product HomeBusiness2024Retail -CloseOfficeApps
 ```
+
+Every parameter has an English and an Italian name, both always accepted:
+
+| English | Italian | English | Italian |
+|---|---|---|---|
+| `-Action` | `-Azione` | `-RepairType` | `-TipoRiparazione` |
+| `-LastFive` | `-UltimeCinqueCifre` | `-OfficeVersion` | `-VersioneOffice` |
+| `-Product` | `-ProdottoOffice` | `-ChangeLanguage` | `-LinguaModifica` |
+| `-Channel` | `-CanaleAggiornamento` | `-CleanVersion` | `-VersionePulizia` |
+| `-OfficeLanguage` | `-Lingua` | `-OfflineFolder` | `-CartellaOffline` |
+| `-Architecture` | `-Architettura` | `-MessageLanguage` | `-LinguaMessaggi` |
+| `-ExcludedApps` | `-AppEscluse` | `-CloseOfficeApps` | `-ChiudiAppOffice` |
+| `-ProductKey` | `-ChiaveProdotto` | `-RemoveMsi` | `-RimuoviMsi` |
+| `-CustomField` | `-CampoPersonalizzato` | `-DryRun` | `-Simulazione` |
+| `-OdtUrl` | `-UrlOdt` | | |
 
 Command-line parameters take precedence over environment variables.
 
@@ -254,7 +285,7 @@ Command-line parameters take precedence over environment variables.
 | `6` | Post-operation check failed |
 | `7` | Another run is already in progress |
 | `8` | Office apps are open and forced shutdown was not allowed |
-| `9` | Not enough disk space (< 6 GB for Installa, < 10 GB for Migra) |
+| `9` | Not enough disk space (< 6 GB for Install, < 10 GB for Migrate) |
 | `10` | Requested key not found |
 | `11` | Key removal failed |
 | `12` | Blocked to protect licenses (incompatible products, versions or architecture) |
@@ -273,7 +304,7 @@ In NinjaOne you can use these codes in conditions and automations, for example a
 - Script: `C:\ProgramData\OfficeManager\Logs\Office-Manager_YYYYMMDD_HHMMSS.log` (the last 30 are kept)
 - ODT: `C:\ProgramData\OfficeManager\Logs\ODT_YYYYMMDD_HHMMSS\`
 - ODT cache: `C:\ProgramData\OfficeManager\ODT\setup.exe`
-- Local Office copy (Migra only): `C:\ProgramData\OfficeManager\Source\` (deleted after a successful install or after 7 days)
+- Local Office copy (Migrate only): `C:\ProgramData\OfficeManager\Source\` (deleted after a successful install or after 7 days)
 - License snapshots: `C:\ProgramData\OfficeManager\Licenze\Licenze_YYYYMMDD_HHMMSS_<reason>.json` (last 100)
 
 The output also shows up in the NinjaOne activity log.
@@ -284,15 +315,15 @@ The script is designed to **never invalidate or waste licenses**. Before any ope
 
 | Situation | Behavior |
 |---|---|
-| Several licensed products on the PC (e.g. Office + Visio or Project) | `Migra` stops with `12`: it would remove them all, including separate licenses |
-| `Installa` of a different version than the installed one (e.g. 2024 next to 2019) | Stops with `12`: ODT would reconfigure the existing product. Use `Migra` |
-| `Installa` mixing Retail and Volume | Stops with `12` (exception: Visio/Project Volume next to Microsoft 365) |
+| Several licensed products on the PC (e.g. Office + Visio or Project) | `Migrate` stops with `12`: it would remove them all, including separate licenses |
+| `Install` of a different version than the installed one (e.g. 2024 next to 2019) | Stops with `12`: ODT would reconfigure the existing product. Use `Migrate` |
+| `Install` mixing Retail and Volume | Stops with `12` (exception: Visio/Project Volume next to Microsoft 365) |
 | Requested architecture differs from the installed one | Stops with `12`, because changing it would reinstall everything. If you don't set the architecture, the installed one is used |
 | Removing a **MAK** key | Warning: reactivating needs the full key and consumes another activation |
 | Removing a **Retail** key | Warning: only 5 characters can be read from the PC, you need the full key or the Microsoft account |
 | Key of a product that is still installed | Warning: that product will be left unlicensed |
-| `Migra` with `TUTTE` | Keys to remove are fixed at the start: the new Office's key is never touched |
-| `Disinstalla` with Visio/Project present | Explicit warning before removal |
+| `Migrate` with `ALL` | Keys to remove are fixed at the start: the new Office's key is never touched |
+| `Uninstall` with Visio/Project present | Explicit warning before removal |
 
 Also:
 - **JSON snapshot** of products and licenses (name, type, last 5 characters, status) before every key removal, uninstall or migration: a record of what was there.
@@ -310,13 +341,13 @@ Also:
 
 ## Known limitations
 
-- **Microsoft 365 with user licensing** ("vNext" licensing) does not use product keys: Diagnostica reads it with Microsoft's `vnextdiag.ps1` script, which only sees the user running it. From NinjaOne as SYSTEM the user's license does not show up.
+- **Microsoft 365 with user licensing** ("vNext" licensing) does not use product keys: Diagnose reads it with Microsoft's `vnextdiag.ps1` script, which only sees the user running it. From NinjaOne as SYSTEM the user's license does not show up.
 - **Repair and version change** rely on internal Office commands (`OfficeClickToRun.exe`, `OfficeC2RClient.exe`) that Microsoft only partly documents, so they may change. Full repair downloads everything again and turns paused updates back on.
-- **AzzeraAttivazione** follows [Microsoft's manual steps](https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state) and covers the users signed in at that moment. As SYSTEM it cannot remove Office passwords from Credential Manager. Work accounts connected to Windows are not disconnected: Office may sign back in with that account.
-- **PulisciResidui on an MSI Office** (2007-2016) still uses Microsoft's Get Help, which does not work in our December 2026 tests ([others report it too](https://learn.microsoft.com/de-de/answers/questions/6079682/dokumentation-veraltet-und-nicht-verwendetbar)): in that case the script stops with code `16`. Next to Microsoft 365, `VisioProRetail` and `ProjectProRetail` count as subscriptions and are removed with `M365`, not `2016`.
+- **ResetActivation** follows [Microsoft's manual steps](https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state) and covers the users signed in at that moment. As SYSTEM it cannot remove Office passwords from Credential Manager. Work accounts connected to Windows are not disconnected: Office may sign back in with that account.
+- **DeepClean on an MSI Office** (2007-2016) still uses Microsoft's Get Help, which does not work in our December 2026 tests ([others report it too](https://learn.microsoft.com/de-de/answers/questions/6079682/dokumentation-veraltet-und-nicht-verwendetbar)): in that case the script stops with code `16`. Next to Microsoft 365, `VisioProRetail` and `ProjectProRetail` count as subscriptions and are removed with `M365`, not `2016`.
 - Uninstall **does not remove MSI Office**: use `rimuoviMsi` during an install.
 - Scraping the Download Center page may stop working if Microsoft changes the page: the script then automatically falls back to the next sources and to the cache. If needed, set `urlOdt`.
-- Check the environment variable names NinjaOne generates the first time you set it up: one run with `Azione = Audit` and `Simulazione` enabled is enough.
+- Check the environment variable names NinjaOne generates the first time you set it up: one run with `Azione` set to `Audit` and `Simulazione` ticked is enough.
 
 ## Examples
 
