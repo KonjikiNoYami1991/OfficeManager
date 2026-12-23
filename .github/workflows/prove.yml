@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       office_reale:
-        description: Prova anche con un Office vero (circa un'ora)
+        description: Prova anche con un Office vero (circa mezz'ora)
         type: boolean
         default: false
 
@@ -38,12 +38,16 @@ jobs:
           retention-days: 7
 
   office-reale:
-    name: Office vero
+    name: Office vero (${{ matrix.gruppo }})
+    strategy:
+      fail-fast: false
+      matrix:
+        gruppo: [Modifiche, Aggiornamenti, Riparazioni, Migrazione]
     if: ${{ inputs.office_reale || contains(github.event.head_commit.message, '[office-reale]') }}
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Ciclo completo su Microsoft 365
+      - name: Prove su Microsoft 365
         shell: cmd
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-OfficeReale.ps1 -ConfermoMacchinaDiProva
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-OfficeReale.ps1 -ConfermoMacchinaDiProva -Gruppo ${{ matrix.gruppo }}
