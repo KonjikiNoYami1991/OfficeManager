@@ -2,6 +2,7 @@
 <#
 .SYNOPSIS
     Compila OfficeManager.exe con il compilatore C# incluso in Windows (.NET Framework 4). Non scarica nulla.
+    Builds OfficeManager.exe with the C# compiler included in Windows. It downloads nothing.
 .PARAMETER Destinazione
     Cartella in cui creare OfficeManager.exe. Predefinita: "uscita" nella cartella del progetto.
 #>
@@ -25,9 +26,9 @@ $info = Join-Path ([IO.Path]::GetTempPath()) 'OfficeManager.AssemblyInfo.cs'
 @"
 using System.Reflection;
 [assembly: AssemblyTitle("Office Manager")]
-[assembly: AssemblyDescription("Gestione di Microsoft Office")]
+[assembly: AssemblyDescription("Gestione di Microsoft Office / Microsoft Office management")]
 [assembly: AssemblyProduct("Office Manager")]
-[assembly: AssemblyCopyright("Licenza MIT")]
+[assembly: AssemblyCopyright("MIT License")]
 [assembly: AssemblyVersion("$version.0")]
 [assembly: AssemblyFileVersion("$version.0")]
 [assembly: AssemblyInformationalVersion("$version")]

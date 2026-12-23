@@ -26,7 +26,10 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Motore.ps1
       - name: Interfaccia con il motore vero
         shell: cmd
-        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Selftest
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Selftest -Lingua it
+      - name: Interfaccia in inglese con il motore vero
+        shell: cmd
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Selftest -Lingua en
       - name: Avvio dal file .bat
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Avvio.ps1
@@ -41,7 +44,10 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Avvio.ps1 -File "%CD%\uscita\OfficeManager.exe"
       - name: Interfaccia, controlli e anteprime
         shell: cmd
-        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime"
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime" -Lingua it
+      - name: Anteprime in inglese
+        shell: cmd
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime\en" -Lingua en
       - uses: actions/upload-artifact@v4
         if: always()
         with:

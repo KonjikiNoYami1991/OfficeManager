@@ -1,5 +1,6 @@
 // OfficeManager.exe: programma Windows che contiene l'interfaccia (Office-Manager-GUI.ps1) e il motore
 // (Office-Manager.ps1). Si compila con programma\Compila.ps1, usando solo il compilatore incluso in Windows.
+// Windows program holding the interface and the engine. Build it with programma\Compila.ps1: only Windows is needed.
 // Nulla e' cifrato o offuscato: gli script restano leggibili tra le risorse del programma.
 using System;
 using System.Collections.ObjectModel;
@@ -31,7 +32,7 @@ public static class OfficeManagerProgram
         catch (Exception e)
         {
             if (selftest) { Console.WriteLine("ERRORE: " + e); }
-            else { MessageBox.Show("Office Manager non si \u00E8 avviato.\n\n" + e.Message, "Office Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            else { MessageBox.Show((English() ? "Office Manager did not start.\n\n" : "Office Manager non si \u00E8 avviato.\n\n") + e.Message, "Office Manager", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             return 1;
         }
         finally { DeleteFolder(folder); }
@@ -79,6 +80,8 @@ public static class OfficeManagerProgram
             }
         }
     }
+
+    private static bool English() { return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "it"; }
 
     private static string DataRoot() { return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData); }
 

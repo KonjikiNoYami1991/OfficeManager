@@ -15,7 +15,7 @@ if ($engine -notmatch "\`$ScriptVersion = '([\d.]+)'" -or $v.ProductVersion.Trim
 $out = Join-Path $env:TEMP 'programma-uscita.txt'
 $p = Start-Process -FilePath $exe -ArgumentList '--selftest' -Wait -PassThru -RedirectStandardOutput $out
 Get-Content -LiteralPath $out
-if ($p.ExitCode -ne 0 -or -not (Select-String -LiteralPath $out -Pattern 'controlli caricati' -Quiet)) { Write-Output "[FALLITO] Autodiagnosi (codice $($p.ExitCode))"; $failed++ }
+if ($p.ExitCode -ne 0 -or -not (Select-String -LiteralPath $out -Pattern 'controlli caricati.*lingua' -Quiet)) { Write-Output "[FALLITO] Autodiagnosi (codice $($p.ExitCode))"; $failed++ }
 if (@(Get-ChildItem -LiteralPath $env:ProgramData -Directory -Filter 'OfficeManager-programma-*').Count -gt 0) { Write-Output '[FALLITO] Cartella temporanea non eliminata'; $failed++ }
 
 $defender = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
