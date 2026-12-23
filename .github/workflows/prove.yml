@@ -24,6 +24,15 @@ jobs:
       - name: Motore senza Office
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Motore.ps1
+      - name: Interfaccia, controlli e anteprime
+        shell: cmd
+        run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anteprime
+          path: ${{ runner.temp }}/anteprime
+          retention-days: 7
 
   office-reale:
     name: Office vero
