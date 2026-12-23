@@ -6,3 +6,5 @@
 *.yml text eol=lf
 *.ico binary
 *.png binary
+*.cs text eol=crlf
+*.manifest text eol=crlf

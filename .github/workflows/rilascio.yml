@@ -1,0 +1,29 @@
+name: Programma nella release
+
+# Quando una release viene pubblicata, compila OfficeManager.exe da quel codice, lo prova e lo allega.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  programma:
+    name: Compila e allega OfficeManager.exe
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilazione
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File programma\Compila.ps1
+      - name: Prove
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Programma.ps1 -Programma uscita\OfficeManager.exe
+      - name: Allegati
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload $env:TAG uscita/OfficeManager.exe uscita/OfficeManager.exe.sha256 --clobber

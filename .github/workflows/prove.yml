@@ -30,6 +30,15 @@ jobs:
       - name: Avvio dal file .bat
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Avvio.ps1
+      - name: Compilazione di OfficeManager.exe
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File programma\Compila.ps1
+      - name: Prove di OfficeManager.exe
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Programma.ps1 -Programma uscita\OfficeManager.exe
+      - name: Avvio di OfficeManager.exe
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Avvio.ps1 -File "%CD%\uscita\OfficeManager.exe"
       - name: Interfaccia, controlli e anteprime
         shell: cmd
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime"

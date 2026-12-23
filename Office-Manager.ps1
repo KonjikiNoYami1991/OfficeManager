@@ -85,7 +85,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  3.1.0
+    Versione:  3.2.0
     Data:      2026-12-23
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -113,6 +113,8 @@
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      3.2.0 - 2026-12-23
+        Aggiunto:   OfficeManager.exe, programma unico con interfaccia e motore (cartella programma). Motore invariato.
       3.1.0 - 2026-12-23
         Aggiunto:   PreparaOffline e variabile cartellaOffline: Office si scarica una volta e si installa da una cartella.
         Modificato: AzzeraAttivazione non usa piu' Get Help (guasto): esegue i passaggi manuali documentati da Microsoft
@@ -218,7 +220,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '3.1.0'
+$ScriptVersion = '3.2.0'
 $ScriptDate    = '2026-12-23'
 
 # ==========================================================================================
