@@ -36,7 +36,7 @@ It works with **Office 2019, 2021 and 2024** (Retail and Volume/LTSC) and with *
 
 To work directly on a PC without the command line (the interface is in Italian):
 
-1. download the repository (**Code → Download ZIP**) and extract it to a folder;
+1. download the ZIP of the [latest release](https://github.com/KonjikiNoYami1991/OfficeManager/releases/latest) (**Source code (zip)**) and extract it to a folder;
 2. double-click **`Avvia-OfficeManager.bat`** and accept the administrator prompt.
 
 ![Overview, dark theme](docs/img/panoramica-scuro.png)
@@ -55,7 +55,8 @@ Every operation that changes the PC asks for confirmation and can be tried first
 | 🩹 **Repair and diagnostics** | Quick or full repair, health check with advice |
 | 🔄 **Updates** | Update now, change channel, move to an exact build, pause and resume |
 | ✂️ **Targeted changes** | Languages, single apps and single products without reinstalling everything |
-| 🧽 **Deep cleanup** | Leftover removal and activation reset with Microsoft's Get Help tool |
+| 🧽 **Deep cleanup** | Removes all of Office or a single version, with keys and leftovers; resets Microsoft 365 activation |
+| 💾 **Offline install** | Download Office once to a folder, USB drive or share, then install it without Internet |
 | 🧪 **Dry run** | Shows what it would do (including the ODT XML) without changing anything |
 | 🏷️ **Custom Field** | Writes the license summary to a NinjaOne custom field |
 
@@ -101,6 +102,7 @@ Built for production:
 | Versione Office | `versioneOffice` | String | e.g. `16.0.12345.12345` |
 | Lingua Modifica | `linguaModifica` | String | e.g. `en-us` |
 | Versione Pulizia | `versionePulizia` | Dropdown | `Tutte` (all), `M365`, `2024`, `2021`, `2019`, `2016`, `2013`, `2010`, `2007` |
+| Cartella Offline | `cartellaOffline` | String | e.g. `D:/Office` or `//server/office`, with forward slashes |
 | Simulazione | `simulazione` | Checkbox | dry run, no changes |
 
 > NinjaOne rejects some special characters in text variables (including `| & ; $ > < \` ! \`): none of the values above need them.
@@ -155,7 +157,7 @@ They apply to an installed Click-to-Run Office. All of them honour `simulazione`
 | `Diagnostica` | Checks service, files, licenses, policies, network, disk space, pending reboots and crashes. Read-only | |
 | `Ripara` | Repair: `Rapida` (quick, in place) or `Completa` (full, downloads Office again) | `tipoRiparazione` |
 | `AttivaChiave` | Installs **your own** key into an existing Office and activates it with Microsoft | `chiaveProdotto` |
-| `AzzeraAttivazione` | Resets Microsoft 365 activation with Microsoft's Get Help tool. Closes Office apps | |
+| `AzzeraAttivazione` | Resets Microsoft 365 activation for the users signed in to the PC: tokens, identities, Office credentials and subscription keys. Other licenses stay | |
 | `Aggiorna` | Starts an update now | |
 | `CambiaCanale` | Changes the channel (Microsoft 365 only: it is fixed for 2019/2021/2024) | `canaleAggiornamento` |
 | `CambiaVersione` | Moves Office to an exact build and pins it, e.g. to roll back | `versioneOffice` |
@@ -163,7 +165,15 @@ They apply to an installed Click-to-Run Office. All of them honour `simulazione`
 | `AggiungiLingua`, `RimuoviLingua` | Adds or removes a language without reinstalling. The last language cannot be removed | `linguaModifica` |
 | `ModificaApp` | Adds or removes single apps: `appEscluse` is the full new exclusion list, `Nessuna` for none | `appEscluse` |
 | `RimuoviProdotto` | Removes a single product, e.g. Visio | `prodottoOffice` |
-| `PulisciResidui` | Deep removal with Microsoft Get Help when `Disinstalla` is not enough. Also removes activations | `versionePulizia` |
+| `PulisciResidui` | Removes all of Office (`Tutte`) or a single version, with its keys. `Tutte` also removes leftovers and saved sign-ins | `versionePulizia` |
+| `PreparaOffline` | Downloads an Office package without installing anything on this PC. Running it again only downloads new files | `cartellaOffline`, `prodottoOffice`, `lingua`, `architettura`, `canaleAggiornamento` |
+
+### Offline install
+
+1. On a PC with Internet: `PreparaOffline` with `cartellaOffline` and the product you want.
+2. On the other PCs: `Installa` or `Migra` with the same `cartellaOffline` and the **same** product, language, architecture and channel. If the right package is missing, the script stops and lists the ones that are ready.
+
+After the install, updates come from the Internet as usual. For a network folder used by NinjaOne (SYSTEM), give read access to the domain's **computer accounts**. Only administrators should be able to write to the folder.
 
 ## Typical scenarios with 2019 and 2021 licenses
 
@@ -240,7 +250,7 @@ Command-line parameters take precedence over environment variables.
 | `13` | PC running on battery |
 | `14` | Office update or repair already in progress |
 | `15` | Office not installed: action not applicable |
-| `16` | Microsoft Get Help tool could not be downloaded, is not signed or cannot carry out the request |
+| `16` | Removing an MSI Office with Microsoft's Get Help tool failed |
 | `17` | Operation started but not confirmed within the expected time |
 | `18` | Key not accepted or activation failed |
 | `3010` | Completed, restart required |
@@ -291,7 +301,8 @@ Also:
 
 - **Microsoft 365 with user licensing** ("vNext" licensing) does not use product keys: Diagnostica reads it with Microsoft's `vnextdiag.ps1` script, which only sees the user running it. From NinjaOne as SYSTEM the user's license does not show up.
 - **Repair and version change** rely on internal Office commands (`OfficeClickToRun.exe`, `OfficeC2RClient.exe`) that Microsoft only partly documents, so they may change. Full repair downloads everything again and turns paused updates back on.
-- **AzzeraAttivazione and PulisciResidui** use Microsoft's Get Help, which does not work in our December 2026 tests: it rejects the documented options and crashes without them ([others report it too](https://learn.microsoft.com/de-de/answers/questions/6079682/dokumentation-veraltet-und-nicht-verwendetbar)). When it fails, `PulisciResidui` with `Tutte` removes Office through ODT (some leftovers may remain); in all other cases the script stops with code 16 instead of claiming success.
+- **AzzeraAttivazione** follows [Microsoft's manual steps](https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state) and covers the users signed in at that moment. As SYSTEM it cannot remove Office passwords from Credential Manager. Work accounts connected to Windows are not disconnected: Office may sign back in with that account.
+- **PulisciResidui on an MSI Office** (2007-2016) still uses Microsoft's Get Help, which does not work in our December 2026 tests ([others report it too](https://learn.microsoft.com/de-de/answers/questions/6079682/dokumentation-veraltet-und-nicht-verwendetbar)): in that case the script stops with code `16`. Next to Microsoft 365, `VisioProRetail` and `ProjectProRetail` count as subscriptions and are removed with `M365`, not `2016`.
 - Uninstall **does not remove MSI Office**: use `rimuoviMsi` during an install.
 - Scraping the Download Center page may stop working if Microsoft changes the page: the script then automatically falls back to the next sources and to the cache. If needed, set `urlOdt`.
 - Check the environment variable names NinjaOne generates the first time you set it up: one run with `Azione = Audit` and `Simulazione` enabled is enough.
@@ -309,6 +320,7 @@ The [`examples/`](examples/) folder contains the full definition of the NinjaOne
 - [Office LTSC 2024 – deployment and PerpetualVL2024 channel](https://learn.microsoft.com/office/ltsc/2024/deploy)
 - [SoftwareLicensingProduct WMI class](https://msdn.microsoft.com/en-us/library/cc534596(v=vs.85)) · [UninstallProductKey](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/sppwmi/uninstallproductkey-softwarelicensingproduct)
 - [Microsoft 365 license status (vnextdiag)](https://learn.microsoft.com/deployoffice/licensing-activation/vnextdiag)
+- [Reset Microsoft 365 activation](https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state)
 - Get Help command line: [overview](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365/admin/miscellaneous/get-help-command-line-overview) · [reset activation](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365/admin/miscellaneous/get-help-reset-office-activation) · [remove Office](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365/admin/miscellaneous/get-help-office-uninstall)
 - [Change the update channel](https://learn.microsoft.com/en-US/deployoffice/updates/change-update-channels)
 - [VBScript deprecation](https://techcommunity.microsoft.com/blog/Windows-ITPro-blog/vbscript-deprecation-timelines-and-next-steps/4148301)

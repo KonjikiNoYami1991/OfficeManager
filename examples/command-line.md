@@ -67,6 +67,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Office-Manager.ps1 -Az
 .\Office-Manager.ps1 -Azione Installa -ProdottoOffice HomeBusiness2024Retail -Lingua en-us -AppEscluse "OneDrive,Lync,Groove" -Simulazione
 ```
 
+## 🇮🇹 Installazione offline · 🇬🇧 Offline install
+
+```powershell
+.\Office-Manager.ps1 -Azione PreparaOffline -ProdottoOffice O365BusinessRetail -Lingua it-it -CartellaOffline E:/Office
+.\Office-Manager.ps1 -Azione Installa -ProdottoOffice O365BusinessRetail -Lingua it-it -CartellaOffline E:/Office
+```
+
 ## 🇮🇹 Manutenzione · 🇬🇧 Maintenance
 
 ```powershell
@@ -77,6 +84,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Office-Manager.ps1 -Az
 .\Office-Manager.ps1 -Azione AggiungiLingua -LinguaModifica en-us
 .\Office-Manager.ps1 -Azione ModificaApp -AppEscluse "OneDrive,Lync,Access"
 .\Office-Manager.ps1 -Azione RimuoviProdotto -ProdottoOffice VisioProRetail
+.\Office-Manager.ps1 -Azione AzzeraAttivazione -ChiudiAppOffice
+.\Office-Manager.ps1 -Azione PulisciResidui -VersionePulizia 2019
 .\Office-Manager.ps1 -Azione PulisciResidui -VersionePulizia Tutte -Simulazione
 ```
 

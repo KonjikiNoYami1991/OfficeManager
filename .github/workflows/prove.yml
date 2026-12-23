@@ -33,6 +33,14 @@ jobs:
       - name: Interfaccia, controlli e anteprime
         shell: cmd
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime"
+      - name: Anteprime nel registro
+        if: contains(github.event.head_commit.message, '[anteprime]')
+        shell: powershell
+        run: |
+          foreach ($n in 'Scuro-Offline', 'Chiaro-Install', 'Intermedio-Offline') {
+            "IMG $n"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\anteprime\$n.png")) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { "B64 $_" }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

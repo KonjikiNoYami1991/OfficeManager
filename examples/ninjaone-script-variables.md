@@ -30,9 +30,10 @@
 | 15 | Versione Office | `versioneOffice` | String/Text | ❌ | *(vuoto · empty)* |
 | 16 | Lingua Modifica | `linguaModifica` | String/Text | ❌ | *(vuoto · empty)* |
 | 17 | Versione Pulizia | `versionePulizia` | Drop-down | ❌ | *(nessuno · none)* |
+| 18 | Cartella Offline | `cartellaOffline` | String/Text | ❌ | *(vuoto · empty)* |
 
-🇮🇹 Sono 17 variabili: NinjaOne ne consente al massimo 20 per script. Puoi ometterne qualcuna (es. `urlOdt`, `chiaveProdotto`): lo script usa i valori predefiniti. L'unica indispensabile è **Azione**.
-🇬🇧 That's 17 variables: NinjaOne allows up to 20 per script. You can leave some out (e.g. `urlOdt`, `chiaveProdotto`): the script falls back to its defaults. The only essential one is **Azione**.
+🇮🇹 Sono 18 variabili: NinjaOne ne consente al massimo 20 per script. Puoi ometterne qualcuna (es. `urlOdt`, `chiaveProdotto`): lo script usa i valori predefiniti. L'unica indispensabile è **Azione**.
+🇬🇧 That's 18 variables: NinjaOne allows up to 20 per script. You can leave some out (e.g. `urlOdt`, `chiaveProdotto`): the script falls back to its defaults. The only essential one is **Azione**.
 
 ---
 
@@ -43,7 +44,7 @@
 |---|---|
 | **Type** | Drop-down |
 | **Mandatory** | ✅ |
-| **Options** | `Audit` · `RimuoviChiave` · `Disinstalla` · `Installa` · `Migra` · `Ripara` · `Diagnostica` · `AttivaChiave` · `AzzeraAttivazione` · `Aggiorna` · `CambiaCanale` · `CambiaVersione` · `SospendiAggiornamenti` · `RiprendiAggiornamenti` · `AggiungiLingua` · `RimuoviLingua` · `ModificaApp` · `RimuoviProdotto` · `PulisciResidui` 🇮🇹 *(accettati anche `Recupera` e `Disattiva`)* 🇬🇧 *(`Recupera` and `Disattiva` also accepted)* |
+| **Options** | `Audit` · `RimuoviChiave` · `Disinstalla` · `Installa` · `Migra` · `Ripara` · `Diagnostica` · `AttivaChiave` · `AzzeraAttivazione` · `Aggiorna` · `CambiaCanale` · `CambiaVersione` · `SospendiAggiornamenti` · `RiprendiAggiornamenti` · `AggiungiLingua` · `RimuoviLingua` · `ModificaApp` · `RimuoviProdotto` · `PulisciResidui` · `PreparaOffline` 🇮🇹 *(accettati anche `Recupera` e `Disattiva`)* 🇬🇧 *(`Recupera` and `Disattiva` also accepted)* |
 | **Default** | `Audit` |
 | **Description** | 🇮🇹 Operazione da eseguire · 🇬🇧 Operation to run (Audit, remove key, uninstall, install, migrate) |
 
@@ -188,6 +189,14 @@
 | **Options** | `Tutte` · `M365` · `2024` · `2021` · `2019` · `2016` · `2013` · `2010` · `2007` |
 | **Default** | *(nessuno · none)* |
 | **Description** | 🇮🇹 Cosa rimuove PulisciResidui. Non impostare un predefinito · 🇬🇧 What PulisciResidui removes. Do not set a default |
+
+### 18. Cartella Offline
+| | |
+|---|---|
+| **Type** | String/Text |
+| **Mandatory** | ❌ |
+| **Default** | *(vuoto · empty)* |
+| **Description** | 🇮🇹 Cartella dei pacchetti offline, con barre dritte: D:/Office oppure //server/office · 🇬🇧 Offline package folder, with forward slashes: D:/Office or //server/office |
 
 ---
 
