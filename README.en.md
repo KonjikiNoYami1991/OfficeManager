@@ -240,7 +240,7 @@ Command-line parameters take precedence over environment variables.
 | `13` | PC running on battery |
 | `14` | Office update or repair already in progress |
 | `15` | Office not installed: action not applicable |
-| `16` | Microsoft Get Help tool could not be downloaded or is not signed |
+| `16` | Microsoft Get Help tool could not be downloaded, is not signed or cannot carry out the request |
 | `17` | Operation started but not confirmed within the expected time |
 | `18` | Key not accepted or activation failed |
 | `3010` | Completed, restart required |

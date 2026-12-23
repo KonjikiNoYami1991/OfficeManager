@@ -242,7 +242,7 @@ I parametri da riga di comando hanno la precedenza sulle variabili d'ambiente.
 | `13` | PC alimentato a batteria |
 | `14` | Aggiornamento o riparazione di Office già in corso |
 | `15` | Office non installato: azione non applicabile |
-| `16` | Strumento Microsoft Get Help non scaricabile o non firmato |
+| `16` | Strumento Microsoft Get Help non scaricabile, non firmato o incapace di eseguire la richiesta |
 | `17` | Operazione avviata ma non confermata entro il tempo previsto |
 | `18` | Chiave non accettata o attivazione non riuscita |
 | `3010` | Completato, riavvio necessario |
