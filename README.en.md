@@ -289,8 +289,10 @@ Also:
 
 ## Known limitations
 
-- **Microsoft 365 with user or device licensing** ("vNext" licensing) does not use product keys, so it does not show up among the licenses in Audit. For those cases Microsoft points to the `vnextdiag.ps1` script.
-- Uninstall **does not remove MSI Office**: use `rimuoviMsi` during an install, or Microsoft's dedicated tool.
+- **Microsoft 365 with user licensing** ("vNext" licensing) does not use product keys: Diagnostica reads it with Microsoft's `vnextdiag.ps1` script, which only sees the user running it. From NinjaOne as SYSTEM the user's license does not show up.
+- **Repair and version change** rely on internal Office commands (`OfficeClickToRun.exe`, `OfficeC2RClient.exe`) that Microsoft only partly documents, so they may change. Full repair downloads everything again and turns paused updates back on.
+- **AzzeraAttivazione and PulisciResidui** use Microsoft's Get Help. Its current version rejects some documented options: the script retries without them, except when they select *which* Office to remove; in that case it stops with code 16.
+- Uninstall **does not remove MSI Office**: use `rimuoviMsi` during an install, or `PulisciResidui`.
 - Scraping the Download Center page may stop working if Microsoft changes the page: the script then automatically falls back to the next sources and to the cache. If needed, set `urlOdt`.
 - Check the environment variable names NinjaOne generates the first time you set it up: one run with `Azione = Audit` and `Simulazione` enabled is enough.
 
@@ -307,6 +309,8 @@ The [`examples/`](examples/) folder contains the full definition of the NinjaOne
 - [Office LTSC 2024 – deployment and PerpetualVL2024 channel](https://learn.microsoft.com/office/ltsc/2024/deploy)
 - [SoftwareLicensingProduct WMI class](https://msdn.microsoft.com/en-us/library/cc534596(v=vs.85)) · [UninstallProductKey](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/sppwmi/uninstallproductkey-softwarelicensingproduct)
 - [Microsoft 365 license status (vnextdiag)](https://learn.microsoft.com/deployoffice/licensing-activation/vnextdiag)
+- Get Help command line: [overview](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365/admin/miscellaneous/get-help-command-line-overview) · [reset activation](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365/admin/miscellaneous/get-help-reset-office-activation) · [remove Office](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365/admin/miscellaneous/get-help-office-uninstall)
+- [Change the update channel](https://learn.microsoft.com/en-US/deployoffice/updates/change-update-channels)
 - [VBScript deprecation](https://techcommunity.microsoft.com/blog/Windows-ITPro-blog/vbscript-deprecation-timelines-and-next-steps/4148301)
 - [Office 2021 end of support](https://learn.microsoft.com/en-us/lifecycle/announcements/office-ltsc-2021-end-of-support) · [Office end of support resources](https://learn.microsoft.com/en-us/deployoffice/endofsupport/resources)
 - NinjaOne: [Using variables in scripts](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/using-variables-automation-scripts/) · [Script variable types](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/automation-script-variable-types/) · [Ninja-Property-Set](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/command-line-interface-cli/powershell-ninja-property-set/)
