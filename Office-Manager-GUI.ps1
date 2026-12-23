@@ -21,11 +21,13 @@
 
 .NOTES
     Nome:      Office-Manager-GUI.ps1
-    Versione:  1.0.0
+    Versione:  1.1.0
     Data:      2026-12-23
-    Requisiti: Windows 10/11, Windows PowerShell 5.1, Office-Manager.ps1 3.0.0 o successivo.
+    Requisiti: Windows 10/11, Windows PowerShell 5.1, Office-Manager.ps1 3.1.0 o successivo.
 
     CHANGELOG
+      1.1.0 - 2026-12-23
+        Aggiunto:   pacchetto offline nella pagina Installa e sostituisci.
       1.0.0 - 2026-12-23
         Aggiunto:   prima versione.
 #>
@@ -39,7 +41,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $AppName      = 'Office Manager'
-$GuiVersion   = '1.0.0'
+$GuiVersion   = '1.1.0'
 $GuiDate      = '2026-12-23'
 $EnginePath   = Join-Path $PSScriptRoot 'Office-Manager.ps1'
 $IconPath     = Join-Path $PSScriptRoot 'Office-Manager.ico'
@@ -412,16 +414,20 @@ $Xaml = @'
       <ScrollViewer x:Name="PageInstall" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="32,28,32,16" MaxWidth="980">
         <TextBlock Text="Installa e sostituisci" Style="{StaticResource H1}"/><TextBlock Text="Scegli il prodotto che corrisponde alla licenza che hai acquistato: un prodotto diverso si installa ma non si attiva." Style="{StaticResource Sub}" Margin="0,4,0,20"/>
         <Border Style="{StaticResource Card}"><StackPanel>
-          <WrapPanel><RadioButton x:Name="ModeInstall" GroupName="Mode" IsChecked="True" Content="Installa" ToolTip="Per un PC senza Office, o per aggiungere un prodotto compatibile come Visio."/><RadioButton x:Name="ModeMigrate" GroupName="Mode" Content="Sostituisci l'Office presente" ToolTip="Scarica prima il nuovo Office, poi rimuove il vecchio e installa il nuovo. Se il download fallisce, il vecchio resta al suo posto."/></WrapPanel>
+          <WrapPanel><RadioButton x:Name="ModeInstall" GroupName="Mode" IsChecked="True" Content="Installa" ToolTip="Per un PC senza Office, o per aggiungere un prodotto compatibile come Visio."/><RadioButton x:Name="ModeMigrate" GroupName="Mode" Content="Sostituisci l'Office presente" ToolTip="Scarica prima il nuovo Office, poi rimuove il vecchio e installa il nuovo. Se il download fallisce, il vecchio resta al suo posto."/><RadioButton x:Name="ModeOffline" GroupName="Mode" Content="Prepara un pacchetto offline" ToolTip="Scarica Office in una cartella o su una chiavetta, per installarlo su altri PC senza Internet. Su questo PC non installa nulla."/></WrapPanel>
           <TextBlock Text="Prodotto" Style="{StaticResource Lbl}"/><ComboBox x:Name="CmbProduct"/>
           <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <StackPanel><TextBlock Text="Lingua" Style="{StaticResource Lbl}"/><ComboBox x:Name="CmbLang"/></StackPanel>
             <StackPanel Grid.Column="2"><TextBlock Text="Architettura" Style="{StaticResource Lbl}"/><ComboBox x:Name="CmbArch" ToolTip="Automatica usa quella già installata, altrimenti 64 bit."/></StackPanel>
             <StackPanel Grid.Column="4"><TextBlock Text="Canale" Style="{StaticResource Lbl}"/><ComboBox x:Name="CmbInstallChannel" ToolTip="Automatico va bene quasi sempre."/></StackPanel></Grid>
+          <TextBlock x:Name="LblFolder" Text="Cartella del pacchetto offline (facoltativa)" Style="{StaticResource Lbl}"/>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox x:Name="TxtFolder" ToolTip="Se la indichi, Office si installa da qui invece che da Internet. Per una cartella di rete scrivi \\server\cartella: le lettere delle unità di rete non si vedono come amministratore."/><Button x:Name="BtnFolder" Grid.Column="1" Content="Sfoglia" Margin="12,0,0,0"/></Grid>
+          <StackPanel x:Name="InstallOnly">
           <TextBlock Text="App da installare" Style="{StaticResource Lbl}"/><WrapPanel x:Name="InstallApps"/>
           <TextBlock Text="Chiave di licenza (facoltativa)" Style="{StaticResource Lbl}"/><TextBox x:Name="TxtInstallKey" MaxLength="29" CharacterCasing="Upper" ToolTip="25 caratteri. Se la licenza è legata a un account Microsoft lascia vuoto e accedi al primo avvio di Office."/>
           <CheckBox x:Name="ChkMsi" Content="Rimuovi anche le vecchie versioni di Office installate da DVD o MSI" Margin="0,14,0,0"/>
           <CheckBox x:Name="ChkOldKeys" Content="Alla fine togli le chiavi del vecchio Office" Visibility="Collapsed" Margin="0,8,0,0" ToolTip="Prima assicurati di avere la chiave completa o l'account a cui è legata: dal PC si leggono solo gli ultimi 5 caratteri."/>
+          </StackPanel>
           <Button x:Name="BtnInstall" Style="{StaticResource Primary}" Content="Installa Office" HorizontalAlignment="Left" Margin="0,22,0,0"/>
         </StackPanel></Border>
       </StackPanel></ScrollViewer>
@@ -433,7 +439,7 @@ $Xaml = @'
           <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox x:Name="TxtKey" MaxLength="29" CharacterCasing="Upper" ToolTip="Formato XXXXX-XXXXX-XXXXX-XXXXX-XXXXX. I trattini si aggiungono da soli."/><Button x:Name="BtnActivate" Grid.Column="1" Style="{StaticResource Primary}" Content="Inserisci e attiva" Margin="12,0,0,0"/></Grid></StackPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Togli una chiave" Style="{StaticResource H2}"/><TextBlock Text="Utile quando sposti la licenza su un altro PC. Dal PC si leggono solo gli ultimi 5 caratteri: tieni da parte la chiave completa." Style="{StaticResource Sub}"/>
           <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><ComboBox x:Name="CmbKeys"/><Button x:Name="BtnRemoveKey" Grid.Column="1" Content="Togli chiave" Margin="12,0,0,0"/></Grid></StackPanel></Border>
-        <Border Style="{StaticResource Card}"><DockPanel><Button x:Name="BtnReset" DockPanel.Dock="Right" Content="Azzera attivazione" VerticalAlignment="Center" Margin="20,0,0,0"/><StackPanel><TextBlock Text="Microsoft 365 non si attiva?" Style="{StaticResource H2}"/><TextBlock Text="Esce da tutti gli account Office e cancella l'attivazione, con lo strumento ufficiale Microsoft. Poi basta accedere di nuovo." Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
+        <Border Style="{StaticResource Card}"><DockPanel><Button x:Name="BtnReset" DockPanel.Dock="Right" Content="Azzera attivazione" VerticalAlignment="Center" Margin="20,0,0,0"/><StackPanel><TextBlock Text="Microsoft 365 non si attiva?" Style="{StaticResource H2}"/><TextBlock Text="Esce da tutti gli account Office e cancella l'attivazione, con i passaggi indicati da Microsoft. Poi basta accedere di nuovo." Style="{StaticResource Sub}"/></StackPanel></DockPanel></Border>
       </StackPanel></ScrollViewer>
 
       <ScrollViewer x:Name="PageUpdate" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="32,28,32,16" MaxWidth="980">
@@ -554,7 +560,7 @@ $CleanChoices = @(@('Tutte', 'Tutte le versioni'), @('M365', 'Microsoft 365'), @
 
 # Tutte le variabili lette dal motore: vengono azzerate prima di ogni avvio, così non restano valori estranei
 $EngineVariables = @('azione', 'ultimeCinqueCifre', 'prodottoOffice', 'canaleAggiornamento', 'lingua', 'architettura', 'appEscluse', 'chiaveProdotto', 'chiudiAppOffice',
-    'rimuoviMsi', 'campoPersonalizzato', 'urlOdt', 'simulazione', 'tipoRiparazione', 'versioneOffice', 'linguaModifica', 'versionePulizia')
+    'rimuoviMsi', 'campoPersonalizzato', 'urlOdt', 'simulazione', 'tipoRiparazione', 'versioneOffice', 'linguaModifica', 'versionePulizia', 'cartellaOffline')
 
 $ExitMessages = @{
     1 = 'Errore imprevisto. Apri i dettagli per vedere cosa è successo.'
@@ -927,7 +933,10 @@ function Open-Link { param([string]$Target) try { Start-Process $Target } catch 
 
 function Update-InstallMode {
     $m = [bool]$UI.ModeMigrate.IsChecked
-    $UI.BtnInstall.Content = $(if ($m) { 'Sostituisci Office' } else { 'Installa Office' })
+    $o = [bool]$UI.ModeOffline.IsChecked
+    $UI.BtnInstall.Content = $(if ($o) { 'Scarica il pacchetto' } elseif ($m) { 'Sostituisci Office' } else { 'Installa Office' })
+    $UI.InstallOnly.Visibility = $(if ($o) { 'Collapsed' } else { 'Visible' })
+    $UI.LblFolder.Text = $(if ($o) { 'Cartella in cui salvare il pacchetto' } else { 'Cartella del pacchetto offline (facoltativa)' })
     $UI.ChkOldKeys.Visibility = $(if ($m) { 'Visible' } else { 'Collapsed' })
 }
 
@@ -983,27 +992,46 @@ $UI.BtnCopy.Add_Click({
 
 $UI.ModeInstall.Add_Checked({ Update-InstallMode })
 $UI.ModeMigrate.Add_Checked({ Update-InstallMode })
+$UI.ModeOffline.Add_Checked({ Update-InstallMode })
+$UI.BtnFolder.Add_Click({
+        Add-Type -AssemblyName System.Windows.Forms
+        $browser = New-Object System.Windows.Forms.FolderBrowserDialog
+        $browser.Description = 'Scegli la cartella del pacchetto offline'
+        $browser.SelectedPath = $UI.TxtFolder.Text
+        try { if ($browser.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $UI.TxtFolder.Text = $browser.SelectedPath } }
+        finally { $browser.Dispose() }
+    })
 $UI.TxtInstallKey.Add_TextChanged({ Format-KeyBox $UI.TxtInstallKey })
 $UI.TxtKey.Add_TextChanged({ Format-KeyBox $UI.TxtKey })
 $UI.BtnInstall.Add_Click({
+        $folder = $UI.TxtFolder.Text.Trim()
+        if ($folder -and $folder -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)') { Set-Status 'Warn' 'Cartella non valida' 'Scrivi il percorso completo, per esempio D:\Office oppure \\server\cartella.'; return }
+        if ($UI.ModeOffline.IsChecked) {
+            if (-not $folder) { Set-Status 'Warn' 'Manca la cartella' 'Scegli dove salvare il pacchetto, per esempio una chiavetta USB.'; return }
+            Request-Action @{ azione = 'PreparaOffline'; prodottoOffice = (Get-Choice $UI.CmbProduct); lingua = (Get-Choice $UI.CmbLang); architettura = (Get-Choice $UI.CmbArch)
+                canaleAggiornamento = (Get-Choice $UI.CmbInstallChannel); cartellaOffline = $folder } 'Prepara pacchetto offline' "Prodotto: $($UI.CmbProduct.SelectedItem.Content)`nCartella: $folder`n`nScarico diversi GB. Su questo PC non installo nulla. Sugli altri PC scegli lo stesso prodotto, lingua, architettura e canale." 'Scarica' $false
+            return
+        }
         $key = $UI.TxtInstallKey.Text
         if ($key -and -not (Test-KeyText $key)) { return }
         $migrate = [bool]$UI.ModeMigrate.IsChecked
         $set = @{ azione = $(if ($migrate) { 'Migra' } else { 'Installa' }); prodottoOffice = (Get-Choice $UI.CmbProduct); lingua = (Get-Choice $UI.CmbLang)
             architettura = (Get-Choice $UI.CmbArch); canaleAggiornamento = (Get-Choice $UI.CmbInstallChannel); appEscluse = (Get-ExcludedApp $UI.InstallApps) }
         if ($key) { $set['chiaveProdotto'] = $key }
+        if ($folder) { $set['cartellaOffline'] = $folder }
+        $from = if ($folder) { "Uso il pacchetto in $folder." } else { 'Scarico diversi GB dai server Microsoft. Può volerci fino a un''ora.' }
         if ($UI.ChkMsi.IsChecked) { $set['rimuoviMsi'] = 'true' }
         if ($migrate -and $UI.ChkOldKeys.IsChecked) { $set['ultimeCinqueCifre'] = 'TUTTE' }
         $name = [string]$UI.CmbProduct.SelectedItem.Content
-        if ($migrate) { Request-Action $set 'Sostituisci Office' "Prodotto: $name`n`nScarico prima il nuovo Office, poi rimuovo quello presente e installo il nuovo. Servono circa 10 GB liberi e fino a un'ora." 'Sostituisci' }
-        else { Request-Action $set 'Installa Office' "Prodotto: $name`n`nScarico diversi GB dai server Microsoft. Può volerci fino a un'ora." 'Installa' }
+        if ($migrate) { Request-Action $set 'Sostituisci Office' "Prodotto: $name`n`n$from`n`nIl vecchio Office viene rimosso solo quando il nuovo è pronto. Servono circa 10 GB liberi." 'Sostituisci' }
+        else { Request-Action $set 'Installa Office' "Prodotto: $name`n`n$from" 'Installa' }
     })
 
 $UI.BtnActivate.Add_Click({
         if (Test-KeyText $UI.TxtKey.Text) { Request-Action @{ azione = 'AttivaChiave'; chiaveProdotto = $UI.TxtKey.Text } 'Inserisci e attiva' "Inserisco la chiave che finisce con $($UI.TxtKey.Text.Substring(24)) e chiedo l'attivazione a Microsoft. Questo può consumare una delle attivazioni della licenza." 'Attiva' $false }
     })
 $UI.BtnRemoveKey.Add_Click({ Request-Action @{ azione = 'RimuoviChiave'; ultimeCinqueCifre = (Get-Choice $UI.CmbKeys) } 'Togli chiave' "$($UI.CmbKeys.SelectedItem.Content)`n`nPer rimetterla servirà la chiave completa o l'account Microsoft a cui è legata." 'Togli' $false })
-$UI.BtnReset.Add_Click({ Request-Action @{ azione = 'AzzeraAttivazione' } 'Azzera attivazione' 'Esco da tutti gli account Office di questo utente e cancello l''attivazione. Dopo dovrai accedere di nuovo.' 'Azzera' })
+$UI.BtnReset.Add_Click({ Request-Action @{ azione = 'AzzeraAttivazione' } 'Azzera attivazione' 'Esco dagli account Office degli utenti collegati a questo PC e cancello l''attivazione di Microsoft 365. Dopo dovranno accedere di nuovo. Le altre licenze restano.' 'Azzera' })
 
 $UI.BtnUpdate.Add_Click({ Request-Action @{ azione = 'Aggiorna' } 'Aggiorna Office' 'Scarico e installo l''ultima versione del canale attuale.' 'Aggiorna' })
 $UI.BtnPause.Add_Click({
@@ -1174,6 +1202,12 @@ if ($TestMode) {
                     $UI["Nav$p"].IsChecked = $true
                     Save-Preview (Join-Path $Anteprima "$t-$p.png")
                 }
+                $UI.NavInstall.IsChecked = $true
+                $UI.ModeOffline.IsChecked = $true
+                $UI.TxtFolder.Text = 'E:\Office'
+                Save-Preview (Join-Path $Anteprima "$t-Offline.png")
+                $UI.ModeInstall.IsChecked = $true
+                $UI.TxtFolder.Text = ''
                 $UI.NavUpdate.IsChecked = $true
                 Request-Action @{ azione = 'Aggiorna' } 'Aggiorna Office' 'Scarico e installo l''ultima versione del canale attuale.' 'Aggiorna'
                 Save-Preview (Join-Path $Anteprima "$t-Conferma.png")

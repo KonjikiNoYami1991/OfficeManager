@@ -18,7 +18,7 @@
       Ripara         Riparazione Rapida (sul posto) o Completa (riscarica Office).
       Diagnostica    Controlli in sola lettura con consigli: servizio, file, licenze, rete, spazio, arresti anomali.
       AttivaChiave   Inserisce la propria chiave regolare in un Office gia' installato e lo attiva.
-      AzzeraAttivazione      Azzera l'attivazione di Microsoft 365 con lo strumento Microsoft Get Help.
+      AzzeraAttivazione      Azzera l'attivazione di Microsoft 365 degli utenti connessi (procedura documentata da Microsoft).
       Aggiorna               Avvia subito l'aggiornamento di Office.
       CambiaCanale           Cambia canale di aggiornamento (solo Microsoft 365).
       CambiaVersione         Porta Office a una versione precisa e la blocca (es. ritorno alla precedente).
@@ -27,7 +27,8 @@
       AggiungiLingua / RimuoviLingua   Lingue di Office, senza reinstallare.
       ModificaApp            Aggiunge o toglie singole app della suite (nuovo elenco in appEscluse).
       RimuoviProdotto        Rimuove un solo prodotto (es. Visio) lasciando gli altri.
-      PulisciResidui         Rimozione profonda con lo strumento Microsoft Get Help.
+      PulisciResidui         Rimuove tutto Office o una sola versione, con chiavi e residui.
+      PreparaOffline         Scarica Office in una cartella (anche di rete) per installarlo poi senza Internet.
 
     Non contiene attivatori, server KMS o altri modi per aggirare le licenze.
     Per usarlo con finestre e pulsanti: Office-Manager-GUI.ps1 (questo script resta il motore).
@@ -66,6 +67,9 @@
       versioneOffice       Versione completa 16.0.xxxxx.xxxxx (CambiaVersione)
       linguaModifica       Lingua da aggiungere o togliere, es. en-us (AggiungiLingua, RimuoviLingua)
       versionePulizia      Tutte, M365, 2024, 2021, 2019, 2016, 2013, 2010, 2007 (PulisciResidui)
+      cartellaOffline      Cartella dei pacchetti offline, es. D:/Office oppure //server/office (barre dritte: NinjaOne
+                           non accetta quelle rovesciate). Obbligatoria con PreparaOffline; con Installa e Migra
+                           usa il pacchetto invece di scaricare. Come SYSTEM serve l'accesso dell'account computer
 
 .PARAMETER Azione
     Una delle azioni elencate nella descrizione.
@@ -81,7 +85,7 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  3.0.0
+    Versione:  3.1.0
     Data:      2026-12-23
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
@@ -109,6 +113,12 @@
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      3.1.0 - 2026-12-23
+        Aggiunto:   PreparaOffline e variabile cartellaOffline: Office si scarica una volta e si installa da una cartella.
+        Modificato: AzzeraAttivazione non usa piu' Get Help (guasto): esegue i passaggi manuali documentati da Microsoft
+                    per tutti gli utenti connessi, quindi funziona anche come SYSTEM. Le altre licenze non si toccano.
+                    PulisciResidui rimuove anche una sola versione Click-to-Run, con le sue chiavi. Get Help resta solo
+                    per gli Office MSI.
       3.0.0 - 2026-12-23
         Aggiunto:   14 azioni: Ripara, Diagnostica, AttivaChiave, AzzeraAttivazione, Aggiorna, CambiaCanale,
                     CambiaVersione, SospendiAggiornamenti, RiprendiAggiornamenti, AggiungiLingua, RimuoviLingua,
@@ -181,7 +191,7 @@ param(
     [ValidateSet('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra',
                  'Ripara', 'Diagnostica', 'AttivaChiave', 'AzzeraAttivazione', 'Aggiorna', 'CambiaCanale', 'CambiaVersione',
                  'SospendiAggiornamenti', 'RiprendiAggiornamenti', 'AggiungiLingua', 'RimuoviLingua', 'ModificaApp',
-                 'RimuoviProdotto', 'PulisciResidui',
+                 'RimuoviProdotto', 'PulisciResidui', 'PreparaOffline',
                  'Recupera', 'Disattiva')]
     [string]$Azione,
     [string]$UltimeCinqueCifre,
@@ -197,6 +207,7 @@ param(
     [string]$VersioneOffice,
     [string]$LinguaModifica,
     [string]$VersionePulizia,
+    [string]$CartellaOffline,
     [switch]$ChiudiAppOffice,
     [switch]$RimuoviMsi,
     [switch]$Simulazione
@@ -207,7 +218,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '3.0.0'
+$ScriptVersion = '3.1.0'
 $ScriptDate    = '2026-12-23'
 
 # ==========================================================================================
@@ -714,6 +725,16 @@ function Expand-OdtPackage {
 
 function Get-OdtSetup {
     $null = New-Item -ItemType Directory -Path $WorkDir -Force
+    if ($OfflineRoot -and $Action -ne 'PreparaOffline') {
+        # Prima si copia e poi si verifica la firma: nella cartella condivisa il file potrebbe cambiare nel frattempo
+        $packaged = Join-Path $OfflineRoot 'setup.exe'
+        if (Test-Path -LiteralPath $packaged) {
+            $setup = Join-Path $WorkDir 'setup.exe'
+            Copy-Item -LiteralPath $packaged -Destination $setup -Force
+            if (Test-MicrosoftSignature -Path $setup) { Write-Log 'Uso ODT del pacchetto offline (firma verificata).' 'OK'; return $setup }
+            Remove-Item -LiteralPath $setup -Force
+        }
+    }
     $sources = New-Object System.Collections.Generic.List[object]
 
     if ($OdtUrlCustom) { $sources.Add(@{ Nome = 'URL personalizzato (urlOdt)'; Url = $OdtUrlCustom; Pagina = $false }) }
@@ -804,7 +825,8 @@ function Get-DownloadLanguage {
 
 function Get-SourceDir {
     param([string]$Lang)
-    return Join-Path $SourceRoot ('{0}_{1}_x{2}_{3}' -f $Product, $Channel, $Arch, $Lang)
+    $root = if ($OfflineRoot) { $OfflineRoot } else { $SourceRoot }
+    return Join-Path $root ('{0}_{1}_x{2}_{3}' -f $Product, $Channel, $Arch, $Lang)
 }
 
 function Test-SourceComplete {
@@ -818,7 +840,8 @@ function Test-SourceComplete {
 
 function Remove-SourceDir {
     param([string]$Dir)
-    if ($Dir -and (Test-Path -LiteralPath $Dir)) {
+    # I pacchetti offline appartengono a chi li ha preparati: si eliminano solo le copie temporanee
+    if ($Dir -and $Dir.StartsWith("$SourceRoot\", [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $Dir)) {
         Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue
         Write-Log "Copia locale di Office eliminata: $Dir"
     }
@@ -826,12 +849,13 @@ function Remove-SourceDir {
 
 function Invoke-OfficeDownload {
     # Scarica il nuovo Office in una cartella locale PRIMA di toccare l'installazione esistente.
-    param([string]$SetupPath, [string]$SourceDir, [string]$Lang)
-    if (Test-SourceComplete -Dir $SourceDir) {
+    # Con -Refresh si aggiorna una copia esistente: ODT scarica solo i file mancanti.
+    param([string]$SetupPath, [string]$SourceDir, [string]$Lang, [switch]$Refresh)
+    if (-not $Refresh -and (Test-SourceComplete -Dir $SourceDir)) {
         Write-Log "Copia locale gia' presente e completa: $SourceDir (nessun nuovo download)." 'OK'
         return $true
     }
-    if (Test-Path -LiteralPath $SourceDir) { Remove-Item -LiteralPath $SourceDir -Recurse -Force -ErrorAction SilentlyContinue }
+    if (-not $Refresh -and (Test-Path -LiteralPath $SourceDir)) { Remove-Item -LiteralPath $SourceDir -Recurse -Force -ErrorAction SilentlyContinue }
     $null = New-Item -ItemType Directory -Path $SourceDir -Force
     $esc = { param($v) [Security.SecurityElement]::Escape([string]$v) }
     $xml = @"
@@ -859,6 +883,36 @@ function Invoke-OfficeDownload {
     }
     Write-Log 'Copia locale di Office scaricata e verificata.' 'OK'
     return $true
+}
+
+function Get-MissingPackageText {
+    param([string]$Dir)
+    $ready = @(Get-ChildItem -LiteralPath $OfflineRoot -Directory -ErrorAction SilentlyContinue | Where-Object { Test-SourceComplete -Dir $_.FullName } | ForEach-Object { $_.Name })
+    return "Pacchetto offline mancante o incompleto: $Dir. Pacchetti pronti: $(if ($ready.Count) { $ready -join ', ' } else { 'nessuno' }). Preparalo con PreparaOffline e le stesse scelte. Nulla e' stato modificato."
+}
+
+function Invoke-PrepareOffline {
+    Write-Log '--- PREPARAZIONE PACCHETTO OFFLINE ---' 'STEP'
+    if (-not $OfflineRoot) { Stop-Script 3 "Specifica 'cartellaOffline', es. D:/Office oppure //server/office." }
+    $lang = Get-DownloadLanguage
+    $dir = Get-SourceDir -Lang $lang
+    Write-Log "Pacchetto: $Product, canale $Channel, $Arch bit, lingua $lang -> $dir"
+    if ($OfflineRoot -match '^[A-Za-z]:') {
+        $drive = New-Object IO.DriveInfo($OfflineRoot.Substring(0, 1))
+        if (-not $drive.IsReady) { Stop-Script 3 "L'unita' $($drive.Name) non e' disponibile. Le unita' di rete mappate non si vedono come amministratore: usa //server/cartella." }
+        $freeGb = [math]::Round($drive.AvailableFreeSpace / 1GB, 1)
+        if ($freeGb -lt 6) { Stop-Script 9 "Spazio libero insufficiente su $($drive.Name) $freeGb GB (minimo 6 GB)." }
+    }
+    if ($Simula) { Write-Log '[SIMULAZIONE] Scaricherei il pacchetto. Nulla viene installato su questo PC.' 'SIM'; return }
+    try { $null = New-Item -ItemType Directory -Path $OfflineRoot -Force -ErrorAction Stop }
+    catch { Stop-Script 3 "Cartella $OfflineRoot non utilizzabile: $($_.Exception.Message)" }
+    $setup = Get-OdtSetup
+    if (-not $setup) { Stop-Script 4 'Impossibile ottenere un Office Deployment Tool valido e firmato. Imposta la variabile urlOdt con un link aggiornato.' }
+    if (-not (Invoke-OfficeDownload -SetupPath $setup -SourceDir $dir -Lang $lang -Refresh)) { Remove-WorkDir; Stop-Script 5 "Download non riuscito. Rilancia l'azione: riprende dai file mancanti." }
+    Copy-Item -LiteralPath $setup -Destination (Join-Path $OfflineRoot 'setup.exe') -Force
+    Remove-WorkDir
+    $size = [math]::Round((Get-ChildItem -LiteralPath $dir -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1GB, 1)
+    Write-Log "Pacchetto pronto in $dir ($size GB). Sugli altri PC usa Installa o Migra con la stessa cartellaOffline e le stesse scelte." 'OK'
 }
 
 function Save-OdtLogs {
@@ -1241,6 +1295,7 @@ function Invoke-Install {
             $SourceDir = $candidate
             $InstallLanguage = Get-DownloadLanguage
         }
+        elseif ($OfflineRoot) { Stop-Script 3 (Get-MissingPackageText $candidate) }
     }
 
     if (-not $SkipChecks) {
@@ -1385,6 +1440,7 @@ function Invoke-Migrate {
 
     $lang = Get-DownloadLanguage
     $sourceDir = Get-SourceDir -Lang $lang
+    if ($OfflineRoot -and -not (Test-SourceComplete -Dir $sourceDir)) { Remove-WorkDir; Stop-Script 3 (Get-MissingPackageText $sourceDir) }
     Write-Log '=== MIGRAZIONE: fase 3/4 - download del nuovo Office in locale ===' 'STEP'
     if ($Simula) {
         Write-Log "[SIMULAZIONE] Scaricherei $Product ($Channel, x$Arch, $lang) in $sourceDir." 'SIM'
@@ -1734,18 +1790,81 @@ function Invoke-ResetActivation {
         Stop-Script 12 "Sul PC non c'e' Microsoft 365 ($($c2r.Prodotti -join ', ')): questo azzeramento vale solo per gli abbonamenti. Nulla e' stato modificato."
     }
     if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 "Azzeramento annullato: chiudere le app Office o abilitare chiudiAppOffice. Nulla e' stato modificato." }
-    if ([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
-        Write-Log "Esecuzione come SYSTEM: gli account Microsoft 365 sono legati al singolo utente. Se il problema resta, esegui l'azione dalla sessione dell'utente." 'WARN'
+    if (-not $Simula) {
+        Save-LicenseSnapshot -Reason 'PrimaAzzeramento'
+        if ($ForzaChiusura) { Stop-OfficeApp }
     }
-    if (-not $Simula) { Save-LicenseSnapshot -Reason 'PrimaAzzeramento' }
-    if (-not $Simula -and $ForzaChiusura) { Stop-OfficeApp }
-    $code = Invoke-GetHelp -Arguments '-S ResetOfficeActivation -AcceptEula -CloseOffice' -Fallback '-S ResetOfficeActivation -AcceptEula'
+    $lic = Get-OfficeLicense
+    $subscription = @($lic | Where-Object { $_.Tipo -eq 'Abbonamento' })
+    if ($subscription.Count -gt 0) { Remove-OfficeKeyTarget -Targets $subscription }
+    $left = Clear-UserActivation
     if ($Simula) { return }
-    if ($code -lt 0) {
-        Stop-Script 16 "Get Help non e' riuscito ad azzerare l'attivazione. Procedura manuale Microsoft: https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state"
-    }
-    if ($code -notin @(0, 80)) { Stop-Script 6 "Azzeramento non completato (codice Get Help $code)." }
+    if ($left -gt 0) { Stop-Script 6 "Azzeramento incompleto: $left elementi non eliminati (vedi sopra). Riavvia il PC e riprova." }
+    Write-DeviceJoinNote
     Write-Log "Attivazione azzerata: apri un'app Office e accedi con l'account che ha la licenza." 'OK'
+}
+
+function Clear-UserActivation {
+    # Passaggi manuali documentati da Microsoft (reset-office-365-proplus-activation-state): token di licenza,
+    # chiavi Licensing e Identity, credenziali Office. Vale per gli utenti connessi (il loro registro e' caricato).
+    # Restituisce il numero di elementi che non e' stato possibile eliminare.
+    $failures = 0
+    $sids = @(Get-ChildItem -LiteralPath 'Registry::HKEY_USERS' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName } | Where-Object { $_ -match '^S-1-(5-21|12-1)-[\d-]+$' })
+    if ($sids.Count -eq 0) { Write-Log "Nessun utente connesso: i dati di accesso di Office si azzerano solo con l'utente collegato a Windows." 'WARN' }
+    foreach ($sid in $sids) {
+        $userProfile = [string](Get-RegValue "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" 'ProfileImagePath')
+        Write-Log "Utente: $(if ($userProfile) { Split-Path $userProfile -Leaf } else { $sid })"
+        $targets = @()
+        if ($userProfile) {
+            foreach ($sub in @('Licenses', '16.0\Licensing')) { $targets += Join-Path $userProfile "AppData\Local\Microsoft\Office\$sub" }
+        }
+        foreach ($sub in @('Licensing', 'Identity')) { $targets += "Registry::HKEY_USERS\$sid\Software\Microsoft\Office\16.0\Common\$sub" }
+        foreach ($t in $targets) {
+            if (-not (Test-Path -LiteralPath $t)) { continue }
+            if ($Simula) { Write-Log "[SIMULAZIONE] Eliminerei $t" 'SIM'; continue }
+            try {
+                if ($t -like 'Registry::*') { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction Stop }
+                else { Remove-UserFolder -Path $t }
+                Write-Log "    Eliminato: $t"
+            }
+            catch { $failures++; Write-Log "    Non eliminato: $t ($($_.Exception.Message))" 'ERRORE' }
+        }
+    }
+    # Gestione credenziali di Windows: accessibile solo all'utente che esegue lo script
+    if ([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
+        Write-Log "Esecuzione come SYSTEM: le password Office salvate in Gestione credenziali dell'utente non sono raggiungibili. Se Office rientra da solo con l'account sbagliato, eliminale da li'." 'WARN'
+        return $failures
+    }
+    $cmdkey = Join-Path $env:WINDIR 'System32\cmdkey.exe'
+    foreach ($line in @(& $cmdkey /list)) {
+        if ($line -notmatch 'target=(MicrosoftOffice\d+_.+?)\s*$') { continue }
+        $name = $Matches[1]
+        if ($Simula) { Write-Log "[SIMULAZIONE] Eliminerei la credenziale salvata $name" 'SIM'; continue }
+        $null = & $cmdkey "/delete:$name"
+        if ($LASTEXITCODE -eq 0) { Write-Log "    Eliminata la credenziale salvata $name" }
+        else { $failures++; Write-Log "    Credenziale non eliminata: $name" 'ERRORE' }
+    }
+    return $failures
+}
+
+function Remove-UserFolder {
+    # La cartella e' scrivibile dall'utente e lo script gira con privilegi alti: un collegamento messo al suo posto
+    # porterebbe a cancellare altrove, quindi i percorsi che ne contengono uno vengono rifiutati.
+    param([string]$Path)
+    $dir = New-Object IO.DirectoryInfo($Path)
+    for ($d = $dir; $d; $d = $d.Parent) {
+        if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$($d.FullName) e' un collegamento" }
+    }
+    [IO.Directory]::Delete($dir.FullName, $true)   # non segue i collegamenti contenuti nella cartella
+}
+
+function Write-DeviceJoinNote {
+    # Gli account aziendali collegati a Windows non si toccano: toglierli puo' escludere il PC dalla gestione
+    $dsreg = Join-Path $env:WINDIR 'System32\dsregcmd.exe'
+    if (-not (Test-Path -LiteralPath $dsreg)) { return }
+    if ((@(& $dsreg /status) -join "`n") -match '(AzureAdJoined|WorkplaceJoined)\s*:\s*YES') {
+        Write-Log "PC collegato a un account aziendale: Office puo' rientrare da solo con quell'account. Non l'ho scollegato. Per farlo: https://learn.microsoft.com/en-us/office/troubleshoot/activation/reset-office-365-proplus-activation-state" 'WARN'
+    }
 }
 
 function Invoke-DeepClean {
@@ -1761,30 +1880,91 @@ function Invoke-DeepClean {
         Save-LicenseSnapshot -Reason 'PrimaPulizia'
         if ($ForzaChiusura) { Stop-OfficeApp }
     }
-    # Senza -OfficeVersion lo strumento toglie l'Office che trova: accettabile solo se si voleva togliere tutto
-    $fallback = if ($target -eq 'All') { '-S OfficeScrubScenario -AcceptEula' } else { '' }
-    $code = Invoke-GetHelp -Arguments "-S OfficeScrubScenario -AcceptEula -OfficeVersion $target" -Fallback $fallback
-    if ($Simula) { return 0 }
+    $exit = 0
     $c2r = Get-OfficeC2R
-    $present = ($c2r -and $c2r.Prodotti.Count -gt 0)
-    if ($code -lt 0) {
-        if ($target -ne 'All') { Stop-Script 16 "La versione attuale di Get Help non riesce a rimuovere un Office preciso. Usa Disinstalla, oppure versionePulizia = Tutte." }
-        if (-not $present) { Stop-Script 16 "Get Help non ha completato la pulizia. Non c'e' un Office Click-to-Run da rimuovere in altro modo: per un Office MSI usa rimuoviMsi con Installa o Migra." }
-        Write-Log "Get Help non funziona: rimuovo tutto Office con l'Office Deployment Tool. Alcuni residui possono restare." 'WARN'
-        return (Invoke-Uninstall)
+    $licensed = Get-LicensedProduct $c2r
+    $hasM365 = @($licensed | Where-Object { $_ -match '^O365' }).Count -gt 0
+    $chosen = @($licensed | Where-Object { $target -eq 'All' -or (Get-CleanFamily $_ $hasM365) -eq $target })
+    $msiList = Get-OfficeMsi
+    $msiChosen = @($msiList | Where-Object { $target -eq 'All' -or (Get-MsiFamily $_.Versione) -eq $target })
+    $lic = Get-OfficeLicense
+    $keys = @($lic | Where-Object { $target -eq 'All' -or (Get-CleanLicenseFamily $_) -eq $target })
+    if ($chosen.Count -eq 0 -and $msiChosen.Count -eq 0 -and $keys.Count -eq 0 -and $target -ne 'All') {
+        Write-Log "Office $target non trovato: niente da pulire. Presenti: $(if ($licensed.Count) { $licensed -join ', ' } else { 'nessun Office Click-to-Run' })." 'OK'
+        return 0
     }
-    switch ($code) {
-        0       {
-            if ($target -eq 'All' -and ($present -or (Test-OfficeBinariesPresent))) { Stop-Script 6 'Lo strumento Microsoft ha finito ma Office risulta ancora presente. Riavvia il PC e riprova.' }
-            Write-Log 'Pulizia completata.' 'OK'
-            return 3010
+
+    if ($chosen.Count -gt 0 -and $chosen.Count -eq $licensed.Count) { $exit = Invoke-Uninstall }
+    elseif ($chosen.Count -gt 0) {
+        Write-Log "Rimuovo $($chosen -join ', '). Restano: $((@($licensed | Where-Object { $chosen -notcontains $_ })) -join ', ')."
+        $items = ($chosen | ForEach-Object { "    <Product ID=`"$_`" />" }) -join "`r`n"
+        $exit = Invoke-OdtChange -Description "Rimozione di Office $target" -Body "  <Remove All=`"FALSE`">`r`n$items`r`n  </Remove>"
+        if (-not $Simula) {
+            $after = Get-OfficeC2R
+            $still = @($chosen | Where-Object { $after -and $after.Prodotti -contains $_ })
+            if ($still.Count -gt 0) { Stop-Script 6 "Risultano ancora installati: $($still -join ', ')." }
         }
-        8       { Stop-Script 6 'Trovate piu'' versioni di Office: Get Help non puo'' rimuoverle insieme. Usa prima Disinstalla.' }
-        66      { Write-Log "Office $target non trovato: niente da pulire." 'OK'; return 0 }
-        68      { Write-Log 'Nessun Office trovato: niente da pulire.' 'OK'; return 0 }
-        6       { Stop-Script 8 'App Office ancora aperte: pulizia non eseguita.' }
-        default { Stop-Script 6 "Pulizia non completata (codice Get Help $code)." }
     }
+    if ($keys.Count -gt 0) {
+        # La disinstallazione puo' averne gia' tolte alcune
+        $licNow = Get-OfficeLicense
+        $keysNow = @($licNow | Where-Object { @($keys | ForEach-Object { $_.Ultime5 }) -contains $_.Ultime5 })
+        if ($keysNow.Count -gt 0) { Remove-OfficeKeyTarget -Targets $keysNow }
+    }
+    if ($msiChosen.Count -gt 0) {
+        Write-Log "Office MSI da rimuovere: $((@($msiChosen | ForEach-Object { $_.Nome })) -join '; ')"
+        $code = Invoke-GetHelp -Arguments "-S OfficeScrubScenario -AcceptEula -OfficeVersion $target" -Fallback $(if ($target -eq 'All') { '-S OfficeScrubScenario -AcceptEula' } else { '' })
+        if (-not $Simula) {
+            $msiNow = Get-OfficeMsi
+            $msiLeft = @($msiNow | Where-Object { @($msiChosen | ForEach-Object { $_.Chiave }) -contains $_.Chiave })
+            if ($msiLeft.Count -gt 0) {
+                Stop-Script 16 "Get Help non ha rimosso $((@($msiLeft | ForEach-Object { $_.Nome })) -join '; ') (codice $code). Toglilo da App installate, oppure usa rimuoviMsi con Installa o Migra."
+            }
+            $exit = 3010
+        }
+    }
+    if ($target -in @('All', 'M365')) {
+        $left = Clear-UserActivation
+        if ($left -gt 0) { $exit = 3010 }
+    }
+    if ($target -eq 'All' -and $exit -eq 0 -and -not (Remove-OfficeLeftover)) { $exit = 3010 }
+    if (-not $Simula) { Write-Log "Pulizia di Office $(if ($target -eq 'All') { '(tutte le versioni)' } else { $target }) completata." 'OK' }
+    return $exit
+}
+
+function Get-CleanFamily {
+    # VisioProRetail e ProjectProRetail, accanto a Microsoft 365, sono di norma gli abbonamenti e non la versione 2016
+    param([string]$ProductId, [bool]$HasM365)
+    $family = Get-ProductFamily $ProductId
+    if ($family -eq '2016' -and $HasM365 -and $ProductId -match '^(Visio|Project)') { return 'M365' }
+    return $family
+}
+
+function Get-CleanLicenseFamily {
+    param($License)
+    if ($License.Tipo -eq 'Abbonamento') { return 'M365' }
+    return Get-LicenseFamily $License.Nome
+}
+
+function Get-MsiFamily {
+    param([AllowNull()][string]$Version)
+    switch (([string]$Version -split '\.')[0]) { '12' { '2007' } '14' { '2010' } '15' { '2013' } '16' { '2016' } default { '' } }
+}
+
+function Remove-OfficeLeftover {
+    # Solo la cartella "root", che appartiene unicamente a Click-to-Run, e solo se non resta alcun Office.
+    $c2r = Get-OfficeC2R
+    $msi = Get-OfficeMsi
+    if (-not $Simula -and (($c2r -and $c2r.Prodotti.Count -gt 0) -or $msi.Count -gt 0)) { return $true }
+    $clean = $true
+    foreach ($r in (@($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique)) {
+        $dir = Join-Path $r 'Microsoft Office\root'
+        if (-not (Test-Path -LiteralPath $dir)) { continue }
+        if ($Simula) { Write-Log "[SIMULAZIONE] Eliminerei i residui in $dir" 'SIM'; continue }
+        try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop; Write-Log "Residui eliminati: $dir" }
+        catch { $clean = $false; Write-Log "Residui in uso in ${dir}: spariranno rilanciando la pulizia dopo un riavvio." 'WARN' }
+    }
+    return $clean
 }
 
 function Stop-OfficeApp {
@@ -2198,6 +2378,7 @@ try {
     $TargetVersion  = Resolve-Setting $VersioneOffice      'versioneOffice'      ''
     $TargetLanguage = (Resolve-Setting $LinguaModifica     'linguaModifica'      '').ToLowerInvariant()
     $CleanVersion   = Resolve-Setting $VersionePulizia     'versionePulizia'     ''
+    $OfflineRoot    = (Resolve-Setting $CartellaOffline    'cartellaOffline'     '').Replace('/', '\')
     $ProductExplicit = ($Product -ine 'Rileva')
     $ProductKey     = Resolve-Setting $ChiaveProdotto      'chiaveProdotto'      $null
     $CustomField    = Resolve-Setting $CampoPersonalizzato 'campoPersonalizzato' $null
@@ -2210,7 +2391,7 @@ try {
     $validActions = @('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra',
                  'Ripara', 'Diagnostica', 'AttivaChiave', 'AzzeraAttivazione', 'Aggiorna', 'CambiaCanale', 'CambiaVersione',
                  'SospendiAggiornamenti', 'RiprendiAggiornamenti', 'AggiungiLingua', 'RimuoviLingua', 'ModificaApp',
-                 'RimuoviProdotto', 'PulisciResidui')
+                 'RimuoviProdotto', 'PulisciResidui', 'PreparaOffline')
     # Sinonimi con i nomi dei vecchi script separati
     $aliases = @{ 'Recupera' = 'Audit'; 'RecuperaLicenza' = 'Audit'; 'Disattiva' = 'RimuoviChiave'; 'DisattivaLicenza' = 'RimuoviChiave' }
     foreach ($k in $aliases.Keys) { if ($Action -ieq $k) { $Action = $aliases[$k] } }
@@ -2220,7 +2401,7 @@ try {
     $Action = $match
 
     if ($Product -ieq 'Rileva') {
-        if ($Action -in @('Installa', 'Migra')) {
+        if ($Action -in @('Installa', 'Migra', 'PreparaOffline')) {
             $detected = Resolve-DetectedProduct
             if (-not $detected) {
                 Stop-Script 3 "prodottoOffice = Rileva, ma sul PC non c'e' una licenza o un prodotto Office univoco. Indica il Product ID (es. HomeBusiness2019Retail, ProPlus2021Volume)."
@@ -2263,6 +2444,11 @@ try {
         $ProductKey = $ProductKey.ToUpperInvariant()
         if ($ProductKey -notmatch '^([A-Z0-9]{5}-){4}[A-Z0-9]{5}$') { Stop-Script 3 'Product key in formato non valido (atteso XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).' }
     }
+    if ($OfflineRoot) {
+        if ($OfflineRoot -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)') { Stop-Script 3 "cartellaOffline '$OfflineRoot' non valida: serve un percorso completo, es. D:/Office oppure //server/office." }
+        $OfflineRoot = [IO.Path]::GetFullPath($OfflineRoot).TrimEnd('\')
+        if ($OfflineRoot -match ':$') { $OfflineRoot += '\' }
+    }
     if ($OdtUrlCustom -and $OdtUrlCustom -notmatch '^https://(download\.microsoft\.com|officecdn\.microsoft\.com)/') {
         Stop-Script 3 "urlOdt deve puntare a https://download.microsoft.com/ o https://officecdn.microsoft.com/."
     }
@@ -2271,7 +2457,8 @@ try {
 
     Write-Log ("Impostazioni: prodotto=$Product canale=$Channel lingua=$Language arch=$Arch escluse=$($ExcludeApps -join ',') " +
                "ultimeCinqueCifre=$(if ($Last5) { $Last5 } else { '-' }) chiave=$(Get-MaskedKey $ProductKey) chiudiApp=$ForzaChiusura " +
-               "rimuoviMsi=$RemoveMsiFlag campo=$(if ($CustomField) { $CustomField } else { '-' }) urlOdt=$(if ($OdtUrlCustom) { 'personalizzato' } else { '-' })")
+               "rimuoviMsi=$RemoveMsiFlag campo=$(if ($CustomField) { $CustomField } else { '-' }) urlOdt=$(if ($OdtUrlCustom) { 'personalizzato' } else { '-' }) " +
+               "offline=$(if ($OfflineRoot) { $OfflineRoot } else { '-' })")
 
     $pending = Test-PendingReboot
     if ($pending.Count -gt 0) { Write-Log "Riavvio di Windows in sospeso ($($pending -join ', ')): puo' interferire con installazione/disinstallazione." 'WARN' }
@@ -2298,6 +2485,7 @@ try {
         'ModificaApp'           { $exitCode = Invoke-ChangeApps }
         'RimuoviProdotto'       { $exitCode = Invoke-RemoveProduct }
         'PulisciResidui'        { $exitCode = Invoke-DeepClean }
+        'PreparaOffline'        { Invoke-PrepareOffline }
     }
 
     if ($exitCode -eq 3010) { Stop-Script 3010 'Operazione completata: e'' necessario un riavvio (lo script non riavvia mai il PC).' }

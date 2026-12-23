@@ -27,6 +27,9 @@ jobs:
       - name: Interfaccia con il motore vero
         shell: cmd
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Selftest
+      - name: Avvio dal file .bat
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Avvio.ps1
       - name: Interfaccia, controlli e anteprime
         shell: cmd
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File Office-Manager-GUI.ps1 -Anteprima "%RUNNER_TEMP%\anteprime"
@@ -42,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gruppo: [Modifiche, Aggiornamenti, Riparazioni, Migrazione]
+        gruppo: [Modifiche, Aggiornamenti, Riparazioni, Migrazione, Pulizia, Offline]
     if: ${{ inputs.office_reale || contains(github.event.head_commit.message, '[office-reale]') }}
     runs-on: windows-latest
     timeout-minutes: 90

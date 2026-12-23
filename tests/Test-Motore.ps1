@@ -58,7 +58,13 @@ $cases = @(
     @{ N = 'ModificaApp senza Office';           S = @{ Azione = 'ModificaApp' };           C = 15 }
     @{ N = 'RimuoviProdotto senza prodotto';     S = @{ Azione = 'RimuoviProdotto' };       C = 3 }
     @{ N = 'PulisciResidui senza versione';      S = @{ Azione = 'PulisciResidui' };        C = 3 }
-    @{ N = 'PulisciResidui simulato';            S = @{ Azione = 'PulisciResidui'; VersionePulizia = 'Tutte'; Simulazione = $true }; C = 0; T = 'OfficeScrubScenario' }
+    @{ N = 'PulisciResidui simulato';            S = @{ Azione = 'PulisciResidui'; VersionePulizia = 'Tutte'; Simulazione = $true }; C = 0 }
+    @{ N = 'PulisciResidui versione assente';    S = @{ Azione = 'PulisciResidui'; VersionePulizia = '2019' }; C = 0; T = 'niente da pulire' }
+    @{ N = 'PulisciResidui versione inventata';  S = @{ Azione = 'PulisciResidui'; VersionePulizia = '1997' }; C = 3 }
+    @{ N = 'PreparaOffline senza cartella';      S = @{ Azione = 'PreparaOffline'; ProdottoOffice = 'O365BusinessRetail' }; C = 3 }
+    @{ N = 'PreparaOffline cartella relativa';   S = @{ Azione = 'PreparaOffline'; ProdottoOffice = 'O365BusinessRetail'; CartellaOffline = 'Office' }; C = 3 }
+    @{ N = 'PreparaOffline simulato';            S = @{}; E = @{ azione = 'PreparaOffline'; prodottoOffice = 'O365BusinessRetail'; cartellaOffline = 'C:/Pacchetti'; simulazione = 'true' }; C = 0; T = 'C:\Pacchetti\O365BusinessRetail_Current_x64_it-it' }
+    @{ N = 'Installa da pacchetto mancante';     S = @{ Azione = 'Installa'; ProdottoOffice = 'O365BusinessRetail'; CartellaOffline = 'C:/Pacchetti' }; C = 3; T = 'Pacchetti pronti: nessuno' }
     @{ N = 'Variabili NinjaOne';                 S = @{};  E = @{ azione = 'Installa'; prodottoOffice = 'HomeBusiness2024Retail'; appEscluse = 'Nessuna'; simulazione = 'true' }; C = 0; T = 'HomeBusiness2024Retail' }
 )
 foreach ($c in $cases) {
@@ -81,6 +87,25 @@ $usersWrite = @((Get-Acl $base).Access | Where-Object {
         $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-545' -and
         ($_.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::WriteData) })
 Assert-That ($usersWrite.Count -eq 0) 'Cartella dati non scrivibile dagli utenti'
+
+# --- Come NinjaOne: utente SYSTEM, PowerShell a 32 bit, valori nelle variabili d'ambiente ---
+$dir = Join-Path $env:SystemRoot 'Temp\OfficeManagerProva'
+$null = New-Item -ItemType Directory -Path $dir -Force
+$out = Join-Path $dir 'uscita.txt'
+Copy-Item -LiteralPath $engine -Destination $dir -Force
+@('@echo off', 'set azione=Audit', 'set architettura=Rileva',
+    "`"%SystemRoot%\SysWOW64\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$dir\Office-Manager.ps1`" > `"$out`" 2>&1",
+    ">> `"$out`" echo CODICE=%ERRORLEVEL%") | Set-Content -LiteralPath (Join-Path $dir 'avvia.cmd') -Encoding ASCII
+$null = Register-ScheduledTask -TaskName 'OfficeManagerProva' -User 'SYSTEM' -RunLevel Highest -Force -Action (New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$dir\avvia.cmd`"")
+Start-ScheduledTask -TaskName 'OfficeManagerProva'
+$limit = (Get-Date).AddMinutes(3)
+do { Start-Sleep -Seconds 2; $text = [string](Get-Content -LiteralPath $out -Raw -ErrorAction SilentlyContinue) } until ($text -match 'CODICE=' -or (Get-Date) -gt $limit)
+Unregister-ScheduledTask -TaskName 'OfficeManagerProva' -Confirm:$false
+$systemName = (New-Object System.Security.Principal.SecurityIdentifier('S-1-5-18')).Translate([System.Security.Principal.NTAccount]).Value
+$ok = ($text -match 'CODICE=0' -and $text.Contains("Utente: $systemName") -and $text -match '64 bit: True')
+Assert-That $ok 'Come SYSTEM da PowerShell a 32 bit, con variabili d''ambiente'
+if (-not $ok) { Write-Output $text }
+Remove-Item -LiteralPath $dir -Recurse -Force
 
 if ($script:failed -gt 0) { Write-Output "$($script:failed) prove fallite."; exit 1 }
 Write-Output 'Tutte le prove superate.'
