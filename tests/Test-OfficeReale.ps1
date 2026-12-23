@@ -20,7 +20,7 @@ function Show-ClickToRun {
 
 function Get-InstalledProduct { return [string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue).ProductReleaseIds }
 
-function Get-KeyName { return @(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID = '0ff1ce15-a989-479d-af46-f275c6370663' AND PartialProductKey IS NOT NULL" | ForEach-Object { $_.Name }) }
+function Get-KeyName { return , @(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID = '0ff1ce15-a989-479d-af46-f275c6370663' AND PartialProductKey IS NOT NULL" | ForEach-Object { $_.Name }) }
 
 function Invoke-AsSystem {
     # Come fa l'agente NinjaOne: stesso motore, utente SYSTEM
@@ -54,7 +54,7 @@ $seed = {
 }
 $seedGone = { -not (Test-Path "$officeLocal\Licenses") -and -not (Test-Path "$officeLocal\16.0\Licensing") -and -not (Test-Path "$officeReg\Licensing") -and -not (Test-Path "$officeReg\Identity") -and (Test-Path "$officeReg\ProvaDaConservare") }
 $credentialsRight = { $list = (& cmdkey.exe /list) -join ' '; $list -notmatch 'MicrosoftOffice16_Data:prova' -and $list -match 'ProvaDaConservare' }
-$visioThere = { (Get-InstalledProduct) -match 'O365' -and (Get-InstalledProduct) -match 'Visio' -and @(Get-KeyName | Where-Object { $_ -match 'Visio' }).Count -gt 0 }
+$visioThere = { (Get-InstalledProduct) -match 'O365' -and (Get-InstalledProduct) -match 'Visio' }
 $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
 $package = 'C:\Pacchetti\O365BusinessRetail_Current_x64_en-us'
 
@@ -97,8 +97,11 @@ $groups['Pulizia'] = @(
         P = { $null = New-Item -ItemType Directory $trap -Force; Set-Content "$trap\importante.txt" 'x'; $null = New-Item -ItemType Junction -Path "$officeLocal\Licenses" -Target $trap }
         V = { $safe = Test-Path "$trap\importante.txt"; [IO.Directory]::Delete("$officeLocal\Licenses"); $safe } }
     @{ N = 'Pulisci 2019 (assente)'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2019'); C = 0; V = { & $visioThere } }
-    @{ N = 'Pulisci solo 2021'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2021'); C = @(0, 3010); V = { (Get-InstalledProduct) -match 'O365' -and (Get-InstalledProduct) -notmatch 'Visio' -and @(Get-KeyName | Where-Object { $_ -match 'Visio' }).Count -eq 0 } }
+    @{ N = 'Pulisci solo 2021'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2021'); C = @(0, 3010); V = { (Get-InstalledProduct) -match 'O365' -and (Get-InstalledProduct) -notmatch 'Visio' } }
     @{ N = 'Pulisci tutto'; P = $seed; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', 'Tutte'); C = @(0, 3010); V = { -not (Get-InstalledProduct) -and (Get-KeyName).Count -eq 0 -and (& $seedGone) } }
+    # Un prodotto Volume porta con se' la sua chiave: la pulizia di quella versione deve togliere anche lei
+    @{ N = 'Installa LTSC 2024'; A = @('-Azione', 'Installa', '-ProdottoOffice', 'ProPlus2024Volume', '-Lingua', 'en-us'); C = 0; V = { (Get-KeyName).Count -gt 0 } }
+    @{ N = 'Pulisci solo 2024'; A = @('-Azione', 'PulisciResidui', '-VersionePulizia', '2024'); C = @(0, 3010); V = { -not (Get-InstalledProduct) -and (Get-KeyName).Count -eq 0 } }
 )
 $groups['Offline'] = @(
     @{ N = 'Prepara pacchetto'; A = @('-Azione', 'PreparaOffline', '-ProdottoOffice', 'O365BusinessRetail', '-Lingua', 'en-us', '-CartellaOffline', 'C:/Pacchetti'); C = 0; V = { -not (Get-InstalledProduct) -and (Test-Path "$package\download.ok") -and (Test-Path 'C:\Pacchetti\setup.exe') } }

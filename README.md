@@ -172,6 +172,8 @@ Valgono per un Office Click-to-Run già installato. Tutte rispettano `simulazion
 
 ### Installazione offline
 
+![Pacchetto offline, tema scuro](docs/img/offline-scuro.png)
+
 1. Su un PC con Internet: `PreparaOffline` con `cartellaOffline` e il prodotto scelto.
 2. Sugli altri PC: `Installa` o `Migra` con la stessa `cartellaOffline` e gli **stessi** prodotto, lingua, architettura e canale. Se manca il pacchetto giusto lo script si ferma ed elenca quelli pronti.
 

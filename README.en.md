@@ -170,6 +170,8 @@ They apply to an installed Click-to-Run Office. All of them honour `simulazione`
 
 ### Offline install
 
+![Offline package, dark theme](docs/img/offline-scuro.png)
+
 1. On a PC with Internet: `PreparaOffline` with `cartellaOffline` and the product you want.
 2. On the other PCs: `Installa` or `Migra` with the same `cartellaOffline` and the **same** product, language, architecture and channel. If the right package is missing, the script stops and lists the ones that are ready.
 
