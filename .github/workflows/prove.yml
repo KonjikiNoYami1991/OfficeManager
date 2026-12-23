@@ -1,0 +1,37 @@
+name: Prove
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      office_reale:
+        description: Prova anche con un Office vero (circa un'ora)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  motore:
+    name: Motore e interfaccia
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Motore senza Office
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Motore.ps1
+
+  office-reale:
+    name: Office vero
+    if: ${{ inputs.office_reale || contains(github.event.head_commit.message, '[office-reale]') }}
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ciclo completo su Microsoft 365
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-OfficeReale.ps1 -ConfermoMacchinaDiProva

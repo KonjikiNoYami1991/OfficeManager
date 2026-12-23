@@ -15,6 +15,22 @@
       Installa       Installa un prodotto Office Click-to-Run (2019/2021/2024 Retail o Volume, Microsoft 365).
       Migra          Sostituisce Office in sicurezza: controlli, download completo del nuovo Office in locale,
                      poi disinstallazione, installazione dalla copia locale e rimozione della vecchia chiave.
+      Ripara         Riparazione Rapida (sul posto) o Completa (riscarica Office).
+      Diagnostica    Controlli in sola lettura con consigli: servizio, file, licenze, rete, spazio, arresti anomali.
+      AttivaChiave   Inserisce la propria chiave regolare in un Office gia' installato e lo attiva.
+      AzzeraAttivazione      Azzera l'attivazione di Microsoft 365 con lo strumento Microsoft Get Help.
+      Aggiorna               Avvia subito l'aggiornamento di Office.
+      CambiaCanale           Cambia canale di aggiornamento (solo Microsoft 365).
+      CambiaVersione         Porta Office a una versione precisa e la blocca (es. ritorno alla precedente).
+      SospendiAggiornamenti  Sospende gli aggiornamenti automatici.
+      RiprendiAggiornamenti  Li riprende e toglie l'eventuale blocco di versione.
+      AggiungiLingua / RimuoviLingua   Lingue di Office, senza reinstallare.
+      ModificaApp            Aggiunge o toglie singole app della suite (nuovo elenco in appEscluse).
+      RimuoviProdotto        Rimuove un solo prodotto (es. Visio) lasciando gli altri.
+      PulisciResidui         Rimozione profonda con lo strumento Microsoft Get Help.
+
+    Non contiene attivatori, server KMS o altri modi per aggirare le licenze.
+    Per usarlo con finestre e pulsanti: Office-Manager-GUI.ps1 (questo script resta il motore).
 
     Caratteristiche principali:
       - Compatibile con Windows PowerShell 5.1 come SYSTEM (contesto NinjaOne), nessuna interazione.
@@ -31,14 +47,14 @@
     PRECEDENZA DEI VALORI: parametro da riga di comando > variabile NinjaOne ($env:) > predefinito.
 
     VARIABILI NINJAONE (nome variabile d'ambiente -> significato):
-      azione               Dropdown: Audit, RimuoviChiave, Disinstalla, Installa, Migra   (obbligatoria)
+      azione               Dropdown: una delle azioni elencate sopra   (obbligatoria)
       ultimeCinqueCifre    Ultimi 5 caratteri della chiave da rimuovere, oppure TUTTE
       prodottoOffice       Product ID ODT (es. HomeBusiness2019Retail, ProPlus2021Volume) oppure Rileva.
                            Predefinito: Rileva = stesso prodotto della licenza presente sul PC
       canaleAggiornamento  Canale ODT. Vuoto = automatico (Retail/M365 -> Current, Volume -> PerpetualVLxxxx)
       lingua               Lingua (es. it-it, en-us, MatchOS). Predefinito: it-it
       architettura         Rileva, 64 oppure 32. Predefinito: Rileva = quella di Office gia' installato, altrimenti 64
-      appEscluse           App da escludere separate da virgola. Predefinito: OneDrive,Lync
+      appEscluse           App da escludere separate da virgola, oppure Nessuna. Predefinito: OneDrive,Lync
       chiaveProdotto       Product key opzionale (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX). Mai scritta nei log
       chiudiAppOffice      Checkbox: chiude forzatamente le app Office aperte (rischio perdita dati)
       rimuoviMsi           Checkbox: in installazione rimuove le vecchie versioni MSI di Office
@@ -46,9 +62,13 @@
       urlOdt               URL alternativo dell'Office Deployment Tool (solo download.microsoft.com
                            o officecdn.microsoft.com)
       simulazione          Checkbox: mostra le operazioni senza eseguirle
+      tipoRiparazione      Rapida oppure Completa (Ripara). Predefinito: Rapida
+      versioneOffice       Versione completa 16.0.xxxxx.xxxxx (CambiaVersione)
+      linguaModifica       Lingua da aggiungere o togliere, es. en-us (AggiungiLingua, RimuoviLingua)
+      versionePulizia      Tutte, M365, 2024, 2021, 2019, 2016, 2013, 2010, 2007 (PulisciResidui)
 
 .PARAMETER Azione
-    Audit, RimuoviChiave, Disinstalla, Installa, Migra.
+    Una delle azioni elencate nella descrizione.
 
 .EXAMPLE
     .\Office-Manager.ps1 -Azione Audit
@@ -61,8 +81,8 @@
 
 .NOTES
     Nome:      Office-Manager.ps1
-    Versione:  2.3.1
-    Data:      2026-11-30
+    Versione:  3.0.0
+    Data:      2026-12-23
     Requisiti: Windows 10/11 o Windows Server 2016+, Windows PowerShell 5.1, privilegi amministrativi/SYSTEM,
                accesso Internet verso download.microsoft.com / officecdn.microsoft.com (per Installa/Disinstalla).
 
@@ -82,9 +102,22 @@
       12    Operazione bloccata per proteggere le licenze (prodotti/versioni/architettura incompatibili)
       13    PC alimentato a batteria
       14    Aggiornamento o riparazione di Office gia' in corso
+      15    Office non installato: azione non applicabile
+      16    Strumento Microsoft Get Help non scaricabile o non firmato
+      17    Operazione avviata ma non confermata entro il tempo previsto
+      18    Chiave non accettata o attivazione non riuscita
       3010  Completato, riavvio necessario per finalizzare
 
     CHANGELOG
+      3.0.0 - 2026-12-23
+        Aggiunto:   14 azioni: Ripara, Diagnostica, AttivaChiave, AzzeraAttivazione, Aggiorna, CambiaCanale,
+                    CambiaVersione, SospendiAggiornamenti, RiprendiAggiornamenti, AggiungiLingua, RimuoviLingua,
+                    ModificaApp, RimuoviProdotto, PulisciResidui. Interfaccia grafica separata (Office-Manager-GUI.ps1).
+                    Audit mostra canale, lingue e licenze Microsoft 365 dell'utente e salva stato.json.
+        Corretto:   dalla 2.1.0 lo script non si avviava per errori di sintassi ("$variabile:" nelle stringhe).
+                    Installa con chiaveProdotto su un prodotto gia' installato terminava con successo ignorando la chiave.
+                    Visio/Project in abbonamento venivano rifiutati accanto a Microsoft 365.
+        Sicurezza:  la cartella dati in ProgramData non e' piu' scrivibile dagli utenti normali.
       2.3.1 - 2026-11-30
         Corretto:   architettura con predefinito 64 in un dropdown NinjaOne risultava sempre "esplicita"
                     (NinjaOne passa sempre il predefinito) e bloccava Installa su PC con Office a 32 bit.
@@ -145,7 +178,11 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra', 'Recupera', 'Disattiva')]
+    [ValidateSet('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra',
+                 'Ripara', 'Diagnostica', 'AttivaChiave', 'AzzeraAttivazione', 'Aggiorna', 'CambiaCanale', 'CambiaVersione',
+                 'SospendiAggiornamenti', 'RiprendiAggiornamenti', 'AggiungiLingua', 'RimuoviLingua', 'ModificaApp',
+                 'RimuoviProdotto', 'PulisciResidui',
+                 'Recupera', 'Disattiva')]
     [string]$Azione,
     [string]$UltimeCinqueCifre,
     [string]$ProdottoOffice,
@@ -156,6 +193,10 @@ param(
     [string]$ChiaveProdotto,
     [string]$CampoPersonalizzato,
     [string]$UrlOdt,
+    [string]$TipoRiparazione,
+    [string]$VersioneOffice,
+    [string]$LinguaModifica,
+    [string]$VersionePulizia,
     [switch]$ChiudiAppOffice,
     [switch]$RimuoviMsi,
     [switch]$Simulazione
@@ -166,8 +207,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # la barra di avanzamento rallenta enormemente Invoke-WebRequest in PS 5.1
 
 $ScriptName    = 'Office-Manager'
-$ScriptVersion = '2.3.1'
-$ScriptDate    = '2026-11-30'
+$ScriptVersion = '3.0.0'
+$ScriptDate    = '2026-12-23'
 
 # ==========================================================================================
 # 0. RILANCIO A 64 BIT (NinjaOne/GPO possono avviare PowerShell a 32 bit)
@@ -204,7 +245,23 @@ $WorkDir   = Join-Path $BaseDir "Work\$RunStamp"
 $LogFile   = Join-Path $LogDir "$ScriptName`_$RunStamp.log"
 
 $OfficeAppId     = '0ff1ce15-a989-479d-af46-f275c6370663'   # ApplicationID licenze Office 2013 e successivi
-$C2RConfigKey    = 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
+$WindowsAppId    = '55c92734-d682-4d71-983e-d6ec3f16059f'   # ApplicationID licenze Windows
+$C2RRootKey      = 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun'
+$C2RConfigKey    = "$C2RRootKey\Configuration"
+$C2RToolsDir     = Join-Path $env:CommonProgramFiles 'Microsoft Shared\ClickToRun'
+$StateFile       = Join-Path $BaseDir 'stato.json'
+$GetHelpUrl      = 'https://aka.ms/SaRA_EnterpriseVersionFiles'   # link ufficiale Microsoft, sempre all'ultima versione
+$ChannelGuids    = @{
+    '492350f6-3a01-4f97-b9c0-c7c6ddf67d60' = 'Current'
+    '64256afe-f5d9-4f86-8936-8840a6a4f5be' = 'CurrentPreview'
+    '5440fd1f-7ecb-4221-8110-145efaa6372f' = 'BetaChannel'
+    '55336b82-a18d-4dd6-b5f6-9e5095c314a6' = 'MonthlyEnterprise'
+    '7ffbc6bf-bc32-4f92-8982-f9dd17fd3114' = 'SemiAnnual'
+    'b8f9b850-328d-4355-9145-c59439a0c4cf' = 'SemiAnnualPreview'
+    'f2e724c1-748f-4b47-8fb8-8e0d210e9208' = 'PerpetualVL2019'
+    '5030841d-c919-4594-8d2d-84ae4f96e58e' = 'PerpetualVL2021'
+    '7983bac0-e531-40cf-be00-fd24fe66619c' = 'PerpetualVL2024'
+}
 $OdtPageUrl      = 'https://www.microsoft.com/en-us/download/details.aspx?id=49117'
 $OdtCdnSetupUrl  = 'https://officecdn.microsoft.com/pr/wsus/setup.exe'
 $OdtLegacyUrl    = 'https://download.microsoft.com/download/6c1eeb25-cf8b-41d9-8d0d-cc1dbc032140/officedeploymenttool_19628-20192.exe'
@@ -265,6 +322,22 @@ function Initialize-Logging {
             Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } |
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+function Protect-BaseDir {
+    # Da questa cartella si avviano eseguibili come SYSTEM: gli utenti normali possono leggerla ma non scriverci
+    # (per impostazione predefinita in ProgramData chiunque puo' creare file).
+    try {
+        $acl = New-Object System.Security.AccessControl.DirectorySecurity
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')))
+        foreach ($rule in @(@('S-1-5-18', 'FullControl'), @('S-1-5-32-544', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+            $sid = New-Object System.Security.Principal.SecurityIdentifier($rule[0])
+            $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, $rule[1], 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+        }
+        (Get-Item -LiteralPath $BaseDir -Force).SetAccessControl($acl)
+    }
+    catch { Write-Log "Permessi di $BaseDir non aggiornati (non critico): $($_.Exception.Message)" 'WARN' }
 }
 
 function Resolve-Setting {
@@ -360,6 +433,18 @@ function Get-OfficeC2R {
     $installPath = Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun' 'InstallPath'
     $productList = @()
     if ($ids) { $productList = @(([string]$ids).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    # Canale: prima quello impostato (UpdateChannel), poi quello di origine (CDNBaseUrl)
+    $canale = ''
+    foreach ($u in @((Get-RegValue $C2RConfigKey 'UpdateChannel'), (Get-RegValue $C2RConfigKey 'CDNBaseUrl'))) {
+        if (-not $canale -and [string]$u -match '([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})') {
+            $canale = [string]$ChannelGuids[$Matches[1].ToLowerInvariant()]
+        }
+    }
+    $excluded = @()
+    foreach ($prod in $productList) {
+        $raw = [string](Get-RegValue $C2RConfigKey "$prod.ExcludedApps")
+        foreach ($a in ($raw -split ',' | Where-Object { $_.Trim() })) { $excluded += [pscustomobject]@{ Prodotto = $prod; App = $a.Trim() } }
+    }
     return [pscustomobject]@{
         Prodotti        = $productList
         Piattaforma     = Get-RegValue $C2RConfigKey 'Platform'
@@ -367,6 +452,10 @@ function Get-OfficeC2R {
         CanaleUpdate    = Get-RegValue $C2RConfigKey 'UpdateChannel'
         CDNBaseUrl      = Get-RegValue $C2RConfigKey 'CDNBaseUrl'
         PercorsoInstall = $installPath
+        Canale              = $canale
+        AggiornamentiAttivi = ([string](Get-RegValue $C2RConfigKey 'UpdatesEnabled') -ine 'False')
+        VersioneBloccata    = [string](Get-RegValue $C2RConfigKey 'UpdateToVersion')
+        AppEscluse          = $excluded
     }
 }
 
@@ -589,9 +678,9 @@ function Set-NinjaField {
 # 3. OFFICE DEPLOYMENT TOOL
 # ==========================================================================================
 function Test-MicrosoftSignature {
-    param([string]$Path)
+    param([string]$Path, [long]$MinimumBytes = 100KB)
     if (-not (Test-Path -LiteralPath $Path)) { return $false }
-    if ((Get-Item -LiteralPath $Path).Length -lt 100KB) { return $false }
+    if ((Get-Item -LiteralPath $Path).Length -lt $MinimumBytes) { return $false }
     $sig = Get-AuthenticodeSignature -FilePath $Path
     if ($sig.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
         Write-Log "Firma non valida su '$Path' (stato: $($sig.Status))." 'WARN'
@@ -899,6 +988,7 @@ function Write-PostInstallLicense {
 }
 
 function Invoke-Audit {
+    Save-OfficeState
     Write-Log '--- AUDIT: identikit macchina ---' 'STEP'
     Write-Block (Get-HardwareInfo)
 
@@ -906,7 +996,9 @@ function Invoke-Audit {
     $c2r = Get-OfficeC2R
     if ($c2r -and $c2r.Prodotti.Count -gt 0) {
         Write-Log "Click-to-Run: $($c2r.Prodotti -join ', ')" 'OK'
-        Write-Block ($c2r | Select-Object Piattaforma, Versione, CanaleUpdate, CDNBaseUrl, PercorsoInstall)
+        Write-Block ($c2r | Select-Object Piattaforma, Versione, Canale, AggiornamentiAttivi, VersioneBloccata, CDNBaseUrl, PercorsoInstall)
+        $langList = Get-OfficeLanguage
+        if ($langList.Count -gt 0) { Write-Log "    Lingue: $((@($langList | ForEach-Object { $_.Lingua } | Select-Object -Unique)) -join ', ')" }
     }
     else { Write-Log 'Nessun prodotto Office Click-to-Run installato.' }
 
@@ -917,9 +1009,14 @@ function Invoke-Audit {
     }
 
     Write-Log '--- AUDIT: licenze Office ---' 'STEP'
+    $vnextList = Get-VNextLicense
+    foreach ($v in $vnextList) {
+        $parts = @($v.PSObject.Properties | Where-Object { $_.Name -in @('Product', 'LicenseState', 'Type', 'Email') } | ForEach-Object { $_.Value })
+        Write-Log "Licenza Microsoft 365 (accesso utente): $($parts -join ' - ')" 'OK'
+    }
     $lic = Get-OfficeLicense
     if ($lic.Count -eq 0) {
-        Write-Log 'Nessuna chiave Office installata. Nota: Microsoft 365 con licenza utente/dispositivo (vNext) non usa chiavi e qui non compare.'
+        Write-Log 'Nessuna chiave Office installata. Nota: Microsoft 365 con licenza utente/dispositivo (vNext) non usa chiavi e come SYSTEM non e'' visibile.'
         Set-NinjaField -Name $CustomField -Value "Nessuna chiave Office - $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
         return
     }
@@ -1094,6 +1191,11 @@ function Invoke-Install {
 
     $c2r = Get-OfficeC2R
     if ($c2r -and ($c2r.Prodotti -contains $Product)) {
+        if ($ProductKey) {
+            Write-Log "$Product risulta gia' installato (versione $($c2r.Versione)): inserisco solo la chiave." 'OK'
+            Invoke-ActivateKey
+            return 0
+        }
         Write-Log "$Product risulta gia' installato (versione $($c2r.Versione)): nessuna azione." 'OK'
         return 0
     }
@@ -1108,7 +1210,8 @@ function Invoke-Install {
         foreach ($e in $existing) {
             $eFamily = Get-ProductFamily $e
             $eKind = if ($e -match 'Volume$') { 'Volume' } else { 'Retail' }
-            $visioProjectOnM365 = ($Product -match '^(Visio|Project)' -and $newKind -eq 'Volume' -and $eFamily -eq 'M365')
+            # VisioProRetail e ProjectProRetail sono anche i Product ID degli abbonamenti Visio/Project
+            $visioProjectOnM365 = ($Product -match '^(Visio|Project)' -and $eFamily -eq 'M365' -and ($newKind -eq 'Volume' -or $newFamily -eq '2016'))
             if ($eFamily -ne $newFamily -and -not $visioProjectOnM365) {
                 Stop-Script 12 "$Product (versione $newFamily) non puo' essere installato accanto a $e (versione $eFamily): ODT riconfigurerebbe il prodotto esistente e la sua licenza. Usa l'azione Migra per sostituirlo. Nulla e' stato modificato."
             }
@@ -1320,6 +1423,684 @@ function Invoke-Migrate {
 }
 
 # ==========================================================================================
+# 4b. MANUTENZIONE: strumenti comuni
+# ==========================================================================================
+function Get-RequiredC2R {
+    # Le azioni di manutenzione hanno senso solo su un Office Click-to-Run gia' installato.
+    $c2r = Get-OfficeC2R
+    if (-not $c2r -or $c2r.Prodotti.Count -eq 0) {
+        Stop-Script 15 "Nessun Office Click-to-Run installato su questo PC: l'azione '$Action' non e' applicabile. Nulla e' stato modificato."
+    }
+    return $c2r
+}
+
+function Get-RequiredChannel {
+    param($C2R)
+    if ($ChannelInput) { return $Channel }
+    if ($C2R.Canale) { return $C2R.Canale }
+    Stop-Script 3 "Canale di Office non riconosciuto ($($C2R.CDNBaseUrl)). Indicalo in canaleAggiornamento. Nulla e' stato modificato."
+}
+
+function ConvertTo-XmlValue {
+    param([AllowNull()][string]$Value)
+    return [Security.SecurityElement]::Escape([string]$Value)
+}
+
+function Invoke-OdtChange {
+    # Esegue una configurazione ODT su un Office esistente. Restituisce 0 o 3010, altrimenti termina lo script.
+    param([string]$Body, [string]$Description)
+    $forceValue = if ($ForzaChiusura) { 'TRUE' } else { 'FALSE' }
+    $xml = @"
+<Configuration>
+$Body
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="$forceValue" />
+  <Logging Level="Standard" Path="$(ConvertTo-XmlValue $WorkDir)" />
+</Configuration>
+"@
+    if ($Simula) {
+        $null = [xml]$xml
+        Write-Log "[SIMULAZIONE] $Description. Eseguirei ODT con questa configurazione:" 'SIM'
+        foreach ($l in ($xml -split "`r?`n")) { if ($l.Trim()) { Write-Log "    $l" 'SIM' } }
+        return 0
+    }
+    $setup = Get-OdtSetup
+    if (-not $setup) { Stop-Script 4 'Impossibile ottenere un Office Deployment Tool valido e firmato. Imposta la variabile urlOdt con un link aggiornato.' }
+    $cfg = Join-Path $WorkDir 'modifica.xml'
+    Save-OdtXml -Xml $xml -Path $cfg
+    foreach ($l in ($xml -split "`r?`n")) { if ($l.Trim()) { Write-Log "    $l" } }
+    Write-Log "$Description in corso, attendere..." 'STEP'
+    $code = Invoke-Odt -SetupPath $setup -ConfigPath $cfg
+    Write-Log "ODT terminato con exit code $code."
+    Save-OdtLogs
+    Remove-WorkDir
+    if ($code -ne 0 -and $code -ne 3010) { Stop-Script 5 "$Description non riuscita (ODT exit $code). Consulta i log ODT in $LogDir." }
+    return $code
+}
+
+function Get-C2RBusyProcess {
+    # Processi di Office che stanno lavorando (il servizio "OfficeClickToRun.exe /service" e' sempre attivo e non conta)
+    return , @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'OfficeC2RClient.exe' OR Name = 'OfficeClickToRun.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ieq 'OfficeC2RClient.exe' -or ([string]$_.CommandLine -notmatch '/service') })
+}
+
+function Wait-C2RIdle {
+    # Le operazioni Click-to-Run proseguono in background: si considera finito dopo 3 controlli consecutivi a riposo.
+    param([int]$TimeoutMinutes = 90)
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    $idle = 0
+    $ticks = 0
+    while ($idle -lt 3) {
+        if ((Get-Date) -gt $deadline) { return $false }
+        Start-Sleep -Seconds 10
+        $busyList = Get-C2RBusyProcess
+        $scenario = Get-RegValue $C2RRootKey 'ExecutingScenario'
+        if ($busyList.Count -gt 0 -or $scenario) { $idle = 0 } else { $idle++ }
+        $ticks++
+        if ($ticks % 12 -eq 0) { Write-Log "Ancora in corso$(if ($scenario) { " ($scenario)" })... trascorsi $([int]($ticks / 6)) minuti." }
+    }
+    return $true
+}
+
+function Invoke-C2RTool {
+    # Avvia uno strumento Click-to-Run gia' presente sul PC, dopo averne verificato la firma, e ne attende la fine.
+    param([string]$ExeName, [string]$Arguments, [int]$TimeoutMinutes = 90)
+    $exe = Join-Path $C2RToolsDir $ExeName
+    if ($Simula) { Write-Log "[SIMULAZIONE] Eseguirei: `"$exe`" $Arguments" 'SIM'; return 0 }
+    if (-not (Test-MicrosoftSignature -Path $exe)) { Stop-Script 6 "$ExeName mancante o non firmato da Microsoft in $C2RToolsDir. Prova la riparazione completa o Migra." }
+    Write-Log "Eseguo: $ExeName $Arguments" 'STEP'
+    $p = Start-Process -FilePath $exe -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    $null = $p.Handle   # necessario in PS 5.1 per poter leggere ExitCode
+    if (-not (Wait-C2RIdle -TimeoutMinutes $TimeoutMinutes)) {
+        Stop-Script 17 "$ExeName e' ancora in esecuzione dopo $TimeoutMinutes minuti: continuera' in background. Ricontrolla piu' tardi con Audit."
+    }
+    if (-not $p.HasExited) { return 0 }
+    Write-Log "$ExeName terminato con exit code $($p.ExitCode)."
+    return [int]$p.ExitCode
+}
+
+function Assert-MaintenanceReady {
+    # Controlli comuni prima di modificare un Office installato
+    if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 "Operazione annullata: chiudere le app Office o abilitare chiudiAppOffice. Nulla e' stato modificato." }
+    if (-not $Simula) { Assert-OperatingConditions }
+}
+
+function Get-UpdatePolicy {
+    # Criteri aziendali (GPO/Intune e Cloud Update) che prevalgono sulle impostazioni locali
+    $found = @()
+    foreach ($p in @('HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common\officeupdate',
+                     'HKLM:\SOFTWARE\Policies\Microsoft\cloud\office\16.0\Common\officeupdate')) {
+        foreach ($n in @('updatebranch', 'enableautomaticupdates', 'updatetargetversion', 'updatepath')) {
+            $v = Get-RegValue $p $n
+            if ($null -ne $v -and [string]$v -ne '') { $found += "$n=$v" }
+        }
+    }
+    return , $found
+}
+
+function Write-UpdatePolicyWarning {
+    $policyList = Get-UpdatePolicy
+    if ($policyList.Count -gt 0) {
+        Write-Log "Criteri aziendali sugli aggiornamenti presenti ($($policyList -join ', ')): prevalgono su questa impostazione e potrebbero annullarla." 'WARN'
+    }
+}
+
+# ==========================================================================================
+# 4c. LICENZE
+# ==========================================================================================
+function Get-ErrorHex {
+    # Estrae il codice 0x........ da un errore CIM/WMI
+    param($ErrorRecord)
+    $text = "$($ErrorRecord.Exception.Message) $($ErrorRecord.FullyQualifiedErrorId)"
+    if ($text -match '(?i)0x[0-9a-f]{8}') { return $Matches[0].ToUpperInvariant().Replace('0X', '0x') }
+    $h = $ErrorRecord.Exception.HResult
+    if ($h) { return '0x{0:X8}' -f $h }
+    return ''
+}
+
+function Convert-ActivationError {
+    param([string]$Hex)
+    switch ($Hex) {
+        '0xC004F050' { 'la chiave non e'' valida: ricontrolla i caratteri' }
+        '0xC004F069' { 'la chiave appartiene a un''edizione di Office diversa da quella installata' }
+        '0xC004C001' { 'il server di attivazione non riconosce la chiave' }
+        '0xC004C003' { 'la chiave e'' stata bloccata da Microsoft: rivolgiti a chi l''ha venduta' }
+        '0xC004C008' { 'la chiave ha raggiunto il numero massimo di attivazioni' }
+        '0xC004C020' { 'la chiave MAK ha esaurito le attivazioni disponibili' }
+        '0xC004F074' { 'nessun server KMS aziendale raggiungibile: serve la rete dell''organizzazione' }
+        '0xC004F038' { 'il server KMS aziendale non ha ancora abbastanza PC registrati' }
+        default      { 'consulta il codice nella documentazione Microsoft' }
+    }
+}
+
+function Get-WindowsKeyTail {
+    try {
+        $w = Get-CimInstance -ClassName SoftwareLicensingProduct -Filter "ApplicationID = '$WindowsAppId' AND PartialProductKey IS NOT NULL" -ErrorAction Stop | Select-Object -First 1
+        if ($w) { return [string]$w.PartialProductKey }
+    } catch { $null = $_ }
+    return ''
+}
+
+function Invoke-ActivateKey {
+    # Inserisce una chiave regolare in un Office gia' installato e chiede l'attivazione ai server Microsoft
+    # (o al server KMS gia' configurato dall'organizzazione). Non imposta mai server KMS.
+    Write-Log '--- INSERIMENTO E ATTIVAZIONE CHIAVE OFFICE ---' 'STEP'
+    if (-not $ProductKey) { Stop-Script 3 "Specifica 'chiaveProdotto' con la tua chiave completa." }
+    $c2r = Get-OfficeC2R
+    $msi = Get-OfficeMsi
+    if ((-not $c2r -or $c2r.Prodotti.Count -eq 0) -and $msi.Count -eq 0) { Stop-Script 15 "Nessun Office installato: usa Installa con la chiave. Nulla e' stato modificato." }
+    $k5 = $ProductKey.Substring($ProductKey.Length - 5)
+    $lic = Get-OfficeLicense
+    $current = @($lic | Where-Object { $_.Ultime5 -ieq $k5 })
+    if ($current.Count -gt 0 -and $current[0].Stato -eq 'Attivato') {
+        Write-Log "La chiave ...$k5 e' gia' installata e attivata: nessuna azione." 'OK'
+        return
+    }
+    if ($Simula) { Write-Log "[SIMULAZIONE] Inserirei la chiave $(Get-MaskedKey $ProductKey) e chiederei l'attivazione." 'SIM'; return }
+    Save-LicenseSnapshot -Reason 'PrimaInserimentoChiave'
+
+    if ($current.Count -eq 0) {
+        $winBefore = Get-WindowsKeyTail
+        try {
+            $svc = Get-CimInstance -ClassName SoftwareLicensingService -ErrorAction Stop
+            $null = Invoke-CimMethod -InputObject $svc -MethodName InstallProductKey -Arguments @{ ProductKey = $ProductKey } -ErrorAction Stop
+            $null = Invoke-CimMethod -InputObject $svc -MethodName RefreshLicenseStatus -ErrorAction Stop
+        }
+        catch {
+            $hex = Get-ErrorHex $_
+            Stop-Script 18 "Chiave ...$k5 non accettata ($hex): $(Convert-ActivationError $hex). Le chiavi Retail 2019 e successive di solito vanno prima riscattate su setup.office.com con un account Microsoft."
+        }
+        Start-Sleep -Seconds 3
+        $winAfter = Get-WindowsKeyTail
+        if ($winBefore -and $winAfter -ne $winBefore) {
+            Stop-Script 18 "ATTENZIONE: la chiave ...$k5 e' di Windows, non di Office, e ha sostituito quella di Windows (...$winBefore). Reinserisci la chiave di Windows da Impostazioni > Attivazione."
+        }
+        $lic = Get-OfficeLicense
+        $current = @($lic | Where-Object { $_.Ultime5 -ieq $k5 })
+        if ($current.Count -eq 0) { Stop-Script 18 "La chiave ...$k5 non risulta tra le licenze Office dopo l'inserimento." }
+        Write-Log "Chiave ...$k5 inserita: $($current[0].Nome)." 'OK'
+    }
+    foreach ($t in $current) {
+        if (-not $t.Cim) { continue }
+        try { $null = Invoke-CimMethod -InputObject $t.Cim -MethodName Activate -ErrorAction Stop }
+        catch {
+            $hex = Get-ErrorHex $_
+            Stop-Script 18 "Chiave ...$k5 inserita ma attivazione non riuscita ($hex): $(Convert-ActivationError $hex)."
+        }
+    }
+    $lic = Get-OfficeLicense
+    $final = @($lic | Where-Object { $_.Ultime5 -ieq $k5 })
+    if ($final.Count -gt 0 -and $final[0].Stato -eq 'Attivato') { Write-Log "Office attivato con la chiave ...$k5." 'OK' }
+    else { Stop-Script 18 "Chiave ...$k5 inserita, ma lo stato non risulta ancora Attivato. Riprova con il PC collegato a Internet." }
+}
+
+function Get-VNextLicense {
+    # Licenze Microsoft 365 basate sull'accesso (vNext): si leggono con lo script ufficiale vnextdiag.ps1.
+    # Appartengono al singolo utente: come SYSTEM non sono visibili.
+    $result = @()
+    $diagScript = $null
+    foreach ($r in (@($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique)) {
+        foreach ($sub in @('Microsoft Office\Office16\vnextdiag.ps1', 'Microsoft Office\root\Office16\vnextdiag.ps1')) {
+            $p = Join-Path $r $sub
+            if (-not $diagScript -and (Test-Path -LiteralPath $p)) { $diagScript = $p }
+        }
+    }
+    if (-not $diagScript) { return , $result }
+    if ((Get-AuthenticodeSignature -FilePath $diagScript).Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
+        Write-Log "vnextdiag.ps1 non ha una firma valida: ignorato." 'WARN'
+        return , $result
+    }
+    try {
+        $ErrorActionPreference = 'Continue'
+        $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $lines = @(& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $diagScript -action list 2>&1 | ForEach-Object { "$_" })
+    }
+    catch { Write-Log "vnextdiag.ps1 non eseguibile: $($_.Exception.Message)" 'WARN'; return , $result }
+    $cur = $null
+    foreach ($line in $lines) {
+        if ($line -match '^\s*"?(Type|Product|LicenseState|Email|TenantId|LicenseId|Expiry)"?\s*:\s*"?([^",]*)"?,?\s*$') {
+            $name = $Matches[1]; $value = $Matches[2].Trim()
+            if ($null -eq $cur -or $cur.Contains($name)) {
+                if ($null -ne $cur -and $cur.Contains('Product')) { $result += [pscustomobject]$cur }
+                $cur = [ordered]@{}
+            }
+            $cur[$name] = $value
+        }
+    }
+    if ($null -ne $cur -and $cur.Contains('Product')) { $result += [pscustomobject]$cur }
+    return , $result
+}
+
+# ==========================================================================================
+# 4d. STRUMENTO MICROSOFT GET HELP (riga di comando)
+# ==========================================================================================
+function Invoke-GetHelp {
+    # Scarica ogni volta lo strumento: Microsoft fa scadere ogni versione dopo 90 giorni.
+    # Restituisce il codice di risultato documentato (es. 0, 68, 80).
+    param([string]$Arguments)
+    $dir = Join-Path $WorkDir 'GetHelp'
+    if ($Simula) { Write-Log "[SIMULAZIONE] Scaricherei lo strumento Microsoft Get Help ed eseguirei: GetHelpCmd.exe $Arguments" 'SIM'; return 0 }
+    $null = New-Item -ItemType Directory -Path $dir -Force
+    $zip = Join-Path $WorkDir 'gethelp.zip'
+    try {
+        Write-Log 'Scarico lo strumento ufficiale Microsoft Get Help...' 'STEP'
+        Invoke-Download -Url $GetHelpUrl -OutFile $zip
+        Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+    }
+    catch { Remove-WorkDir; Stop-Script 16 "Strumento Microsoft Get Help non scaricabile: $($_.Exception.Message). Nulla e' stato modificato." }
+    $exe = Get-ChildItem -LiteralPath $dir -Recurse -Filter 'GetHelpCmd.exe' -File | Select-Object -First 1
+    if (-not $exe -or -not (Test-MicrosoftSignature -Path $exe.FullName -MinimumBytes 10KB)) {
+        Remove-WorkDir
+        Stop-Script 16 "GetHelpCmd.exe mancante o non firmato da Microsoft. Nulla e' stato modificato."
+    }
+    $outFile = Join-Path $WorkDir 'gethelp_out.txt'
+    Write-Log "Eseguo: GetHelpCmd.exe $Arguments (puo' richiedere diversi minuti)" 'STEP'
+    $p = Start-Process -FilePath $exe.FullName -ArgumentList $Arguments -WorkingDirectory $exe.DirectoryName -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $outFile
+    $code = [int]$p.ExitCode
+    $out = @(Get-Content -LiteralPath $outFile -ErrorAction SilentlyContinue)
+    foreach ($l in $out) { if ("$l".Trim()) { Write-Log "    gethelp: $l" } }
+    # I codici sono documentati come testo mostrato a video: se c'e', prevale sul codice del processo
+    foreach ($l in $out) { if ($l -match '^\s*(\d{2})\s*[:\-]') { $code = [int]$Matches[1] } }
+    Write-Log "Get Help terminato con codice $code."
+    Remove-WorkDir
+    return $code
+}
+
+function Invoke-ResetActivation {
+    Write-Log '--- AZZERAMENTO ATTIVAZIONE MICROSOFT 365 ---' 'STEP'
+    $c2r = Get-RequiredC2R
+    if (@($c2r.Prodotti | Where-Object { $_ -match '^O365' }).Count -eq 0) {
+        Stop-Script 12 "Sul PC non c'e' Microsoft 365 ($($c2r.Prodotti -join ', ')): questo azzeramento vale solo per gli abbonamenti. Nulla e' stato modificato."
+    }
+    if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 "Azzeramento annullato: chiudere le app Office o abilitare chiudiAppOffice. Nulla e' stato modificato." }
+    if ([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
+        Write-Log "Esecuzione come SYSTEM: gli account Microsoft 365 sono legati al singolo utente. Se il problema resta, esegui l'azione dalla sessione dell'utente." 'WARN'
+    }
+    if (-not $Simula) { Save-LicenseSnapshot -Reason 'PrimaAzzeramento' }
+    $code = Invoke-GetHelp '-S ResetOfficeActivation -AcceptEula -CloseOffice'
+    if ($Simula) { return }
+    if ($code -notin @(0, 80)) { Stop-Script 6 "Azzeramento non completato (codice Get Help $code)." }
+    Write-Log "Attivazione azzerata: apri un'app Office e accedi con l'account che ha la licenza." 'OK'
+}
+
+function Invoke-DeepClean {
+    Write-Log '--- PULIZIA PROFONDA DI OFFICE ---' 'STEP'
+    $allowed = @('All', 'M365', '2024', '2021', '2019', '2016', '2013', '2010', '2007')
+    $target = $allowed | Where-Object { $_ -ieq $CleanVersion } | Select-Object -First 1
+    if ($CleanVersion -ieq 'Tutte') { $target = 'All' }
+    if (-not $target) { Stop-Script 3 "Specifica 'versionePulizia': Tutte, $(($allowed | Where-Object { $_ -ne 'All' }) -join ', '). Nulla e' stato modificato." }
+    Write-Log "Verra' rimosso Office ($target), compresi residui e attivazioni. I documenti non vengono toccati." 'WARN'
+    if (-not (Test-OfficeAppsClosed)) { Stop-Script 8 "Pulizia annullata: chiudere le app Office o abilitare chiudiAppOffice. Nulla e' stato modificato." }
+    if (-not $Simula) {
+        Assert-OperatingConditions
+        Save-LicenseSnapshot -Reason 'PrimaPulizia'
+        if ($ForzaChiusura) { Stop-OfficeApp }
+    }
+    $code = Invoke-GetHelp "-S OfficeScrubScenario -AcceptEula -OfficeVersion $target"
+    if ($Simula) { return 0 }
+    switch ($code) {
+        0       { Write-Log 'Pulizia completata.' 'OK'; return 3010 }
+        66      { Write-Log "Office $target non trovato: niente da pulire." 'OK'; return 0 }
+        68      { Write-Log 'Nessun Office trovato: niente da pulire.' 'OK'; return 0 }
+        6       { Stop-Script 8 'App Office ancora aperte: pulizia non eseguita.' }
+        default { Stop-Script 6 "Pulizia non completata (codice Get Help $code)." }
+    }
+}
+
+function Stop-OfficeApp {
+    foreach ($n in (Get-RunningOfficeApp)) {
+        Write-Log "Chiudo $n." 'WARN'
+        Stop-Process -Name $n -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 2
+}
+
+# ==========================================================================================
+# 4e. RIPARAZIONE E DIAGNOSTICA
+# ==========================================================================================
+function Invoke-Repair {
+    Write-Log "--- RIPARAZIONE OFFICE ($RepairType) ---" 'STEP'
+    $c2r = Get-RequiredC2R
+    Assert-MaintenanceReady
+    $type = 'QuickRepair'
+    if ($RepairType -eq 'Completa') {
+        $type = 'FullRepair'
+        if (-not (Test-CdnReachable)) { Stop-Script 5 "Rete di distribuzione Office non raggiungibile: la riparazione completa riscarica Office. Nulla e' stato modificato." }
+        $freeGb = Get-FreeSpaceGb
+        if ($freeGb -lt 6) { Stop-Script 9 "Spazio libero insufficiente su $($env:SystemDrive): $freeGb GB (minimo 6 GB). Nulla e' stato modificato." }
+        if (-not $Simula) { Save-LicenseSnapshot -Reason 'PrimaRiparazione' }
+    }
+    $culture = Get-RegValue $C2RConfigKey 'ClientCulture'
+    if (-not $culture) { $culture = @(Get-OfficeLanguage) | ForEach-Object { $_ } | Select-Object -First 1 -ExpandProperty Lingua }
+    if (-not $culture) { Stop-Script 6 "Lingua di Office non leggibile dal registro: usa Migra. Nulla e' stato modificato." }
+    $force = if ($ForzaChiusura) { 'True' } else { 'False' }
+    $code = Invoke-C2RTool -ExeName 'OfficeClickToRun.exe' -Arguments "scenario=Repair platform=$($c2r.Piattaforma) culture=$culture RepairType=$type forceappshutdown=$force DisplayLevel=False"
+    if ($Simula) { return 0 }
+    if ($code -ne 0 -and $code -ne 3010) { Stop-Script 6 "Riparazione terminata con errore ($code)." }
+    $after = Get-OfficeC2R
+    if (-not $after -or $after.Prodotti.Count -eq 0) { Stop-Script 6 'Dopo la riparazione Office non risulta piu'' registrato: reinstallalo con Installa.' }
+    Write-Log "Riparazione $($RepairType.ToLowerInvariant()) terminata (versione $($after.Versione)). Apri un'app Office per conferma." 'OK'
+    return $code
+}
+
+function Test-CdnReachable {
+    try {
+        $null = Invoke-WebRequest -Uri 'https://officecdn.microsoft.com/pr/wsus/setup.exe' -Method Head -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        return $true
+    }
+    catch { return $false }
+}
+
+function Get-OfficeDiagnosis {
+    # Controlli in sola lettura: ogni voce ha Esito OK / ATTENZIONE / ERRORE e un consiglio.
+    $list = New-Object System.Collections.Generic.List[object]
+    $add = { param($n, $e, $d) $list.Add([pscustomobject]@{ Controllo = $n; Esito = $e; Dettaglio = $d }) }
+    $c2r = Get-OfficeC2R
+    $msi = Get-OfficeMsi
+    $installed = ($c2r -and $c2r.Prodotti.Count -gt 0)
+
+    if ($installed) { & $add 'Office installato' 'OK' "$($c2r.Prodotti -join ', ') $($c2r.Versione)" }
+    elseif ($msi.Count -gt 0) { & $add 'Office installato' 'ATTENZIONE' "Solo versioni MSI: $((@($msi | ForEach-Object { $_.Nome })) -join '; ')" }
+    else { & $add 'Office installato' 'ATTENZIONE' 'Nessun Office trovato.' }
+    if ($installed -and $msi.Count -gt 0) { & $add 'Versioni miste' 'ATTENZIONE' "Office Click-to-Run e MSI insieme possono entrare in conflitto: $((@($msi | ForEach-Object { $_.Nome })) -join '; ')" }
+
+    if ($installed) {
+        $svc = Get-Service -Name 'ClickToRunSvc' -ErrorAction SilentlyContinue
+        if (-not $svc) { & $add 'Servizio Click-to-Run' 'ERRORE' 'Servizio mancante: prova la riparazione completa.' }
+        elseif ([string]$svc.StartType -eq 'Disabled') { & $add 'Servizio Click-to-Run' 'ERRORE' 'Servizio disabilitato: Office non si avvia. Riabilitalo in automatico.' }
+        else { & $add 'Servizio Click-to-Run' 'OK' "Stato: $($svc.Status)" }
+
+        $wordLike = @($c2r.Prodotti | Where-Object { $_ -notmatch '^(Visio|Project|LanguagePack|ProofingTools|Access)' }).Count -gt 0
+        if ($wordLike -and -not (Test-OfficeBinariesPresent)) { & $add 'File dei programmi' 'ERRORE' 'Word, Excel, PowerPoint e Outlook non trovati: ripara o reinstalla.' }
+        else { & $add 'File dei programmi' 'OK' 'Presenti.' }
+
+        $families = @((Get-LicensedProduct $c2r) | ForEach-Object { $_ } | ForEach-Object { Get-ProductFamily $_ } | Select-Object -Unique)
+        $old = @($families | Where-Object { $_ -in @('2016', '2019', '2021') })
+        if ($old.Count -gt 0) { & $add 'Supporto Microsoft' 'ATTENZIONE' "Office $($old -join ', ') non riceve piu' aggiornamenti di sicurezza." }
+        else { & $add 'Supporto Microsoft' 'OK' 'Versione supportata.' }
+
+        if ($c2r.AggiornamentiAttivi) { & $add 'Aggiornamenti' 'OK' "Attivi, canale $(if ($c2r.Canale) { $c2r.Canale } else { 'non riconosciuto' })." }
+        else { & $add 'Aggiornamenti' 'ATTENZIONE' 'Sospesi: ricordati di riprenderli.' }
+        if ($c2r.VersioneBloccata) { & $add 'Versione bloccata' 'ATTENZIONE' "Office resta alla $($c2r.VersioneBloccata) finche' non riprendi gli aggiornamenti." }
+    }
+    $policyList = Get-UpdatePolicy
+    if ($policyList.Count -gt 0) { & $add 'Criteri aziendali' 'ATTENZIONE' "Gestiscono gli aggiornamenti: $($policyList -join ', ')" }
+
+    $lic = Get-OfficeLicense
+    $bad = @($lic | Where-Object { $_.Stato -ne 'Attivato' })
+    if ($bad.Count -gt 0) { & $add 'Attivazione' 'ATTENZIONE' "Non attivate: $((@($bad | ForEach-Object { "...$($_.Ultime5) ($($_.Stato))" })) -join ', ')" }
+    elseif ($lic.Count -gt 0) { & $add 'Attivazione' 'OK' "$($lic.Count) licenza/e attivata/e." }
+    if ($lic.Count -gt 1) { & $add 'Chiavi multiple' 'ATTENZIONE' "$($lic.Count) chiavi Office sul PC: quelle vecchie possono causare richieste di attivazione." }
+
+    if (Test-CdnReachable) { & $add 'Rete di distribuzione Office' 'OK' 'Raggiungibile.' }
+    else { & $add 'Rete di distribuzione Office' 'ERRORE' 'officecdn.microsoft.com non raggiungibile: installazione e aggiornamenti falliranno.' }
+
+    $freeGb = Get-FreeSpaceGb
+    if ($freeGb -lt 10) { & $add 'Spazio su disco' 'ATTENZIONE' "$freeGb GB liberi: per installare o migrare ne servono 10." }
+    else { & $add 'Spazio su disco' 'OK' "$freeGb GB liberi." }
+
+    $pendingList = Test-PendingReboot
+    if ($pendingList.Count -gt 0) { & $add 'Riavvio di Windows' 'ATTENZIONE' "In sospeso ($($pendingList -join ', '))." }
+    else { & $add 'Riavvio di Windows' 'OK' 'Non necessario.' }
+
+    try {
+        $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = (Get-Date).AddDays(-7) } -ErrorAction Stop |
+            Where-Object { $_.Properties.Count -gt 0 -and [string]$_.Properties[0].Value -match '^(WINWORD|EXCEL|POWERPNT|OUTLOOK|MSACCESS|ONENOTE|VISIO|WINPROJ|OfficeClickToRun)\.EXE$' })
+        if ($ev.Count -gt 0) {
+            $top = ($ev | Group-Object { [string]$_.Properties[0].Value } | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join ', '
+            & $add 'Arresti anomali (7 giorni)' 'ATTENZIONE' $top
+        }
+        else { & $add 'Arresti anomali (7 giorni)' 'OK' 'Nessuno.' }
+    }
+    catch { & $add 'Arresti anomali (7 giorni)' 'OK' 'Nessuno.' }   # Get-WinEvent da' errore quando non trova eventi
+    return , $list.ToArray()
+}
+
+function Invoke-Diagnosis {
+    Write-Log '--- DIAGNOSTICA OFFICE (sola lettura) ---' 'STEP'
+    $diag = Get-OfficeDiagnosis
+    foreach ($d in $diag) {
+        $lvl = switch ($d.Esito) { 'OK' { 'OK' } 'ERRORE' { 'ERRORE' } default { 'WARN' } }
+        Write-Log "$($d.Controllo): $($d.Dettaglio)" $lvl
+    }
+    Save-OfficeState -Diagnosis $diag
+    $ko = @($diag | Where-Object { $_.Esito -eq 'ERRORE' }).Count
+    $warn = @($diag | Where-Object { $_.Esito -eq 'ATTENZIONE' }).Count
+    Write-Log "Diagnostica conclusa: $ko problemi, $warn avvisi."
+}
+
+function Save-OfficeState {
+    # Fotografia JSON dello stato, letta dall'interfaccia grafica
+    param([object[]]$Diagnosis = $null)
+    try {
+        $c2r = Get-OfficeC2R
+        $msiList = Get-OfficeMsi
+        $licList = Get-OfficeLicense
+        $vnextList = Get-VNextLicense
+        $langList = Get-OfficeLanguage
+        $state = [ordered]@{
+            Data        = Get-Date -Format 's'
+            Script      = $ScriptVersion
+            Hardware    = Get-HardwareInfo
+            Office      = $c2r
+            Lingue      = @($langList)
+            Msi         = @($msiList | Select-Object Nome, Versione)
+            Licenze     = @($licList | Select-Object Nome, Tipo, Ultime5, Stato, ProdottoId)
+            LicenzeM365 = @($vnextList)
+            Diagnosi    = @($Diagnosis | Where-Object { $_ })
+        }
+        $tmp = "$StateFile.tmp"
+        [IO.File]::WriteAllText($tmp, ($state | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $tmp -Destination $StateFile -Force
+    }
+    catch { Write-Log "Stato per l'interfaccia grafica non salvato (non critico): $($_.Exception.Message)" 'WARN' }
+}
+
+# ==========================================================================================
+# 4f. AGGIORNAMENTI
+# ==========================================================================================
+function Invoke-C2RUpdate {
+    param([string]$ToVersion)
+    $force = if ($ForzaChiusura) { 'True' } else { 'False' }
+    $cmdLine = "/update user displaylevel=False updatepromptuser=False forceappshutdown=$force"
+    if ($ToVersion) { $cmdLine += " updatetoversion=$ToVersion" }
+    return Invoke-C2RTool -ExeName 'OfficeC2RClient.exe' -Arguments $cmdLine
+}
+
+function Invoke-Update {
+    Write-Log '--- AGGIORNAMENTO OFFICE ---' 'STEP'
+    $c2r = Get-RequiredC2R
+    if ($c2r.VersioneBloccata) { Write-Log "Versione bloccata alla $($c2r.VersioneBloccata): usa RiprendiAggiornamenti per tornare alla piu' recente." 'WARN' }
+    Assert-MaintenanceReady
+    Write-Log "Versione attuale: $($c2r.Versione), canale $($c2r.Canale)."
+    $code = Invoke-C2RUpdate
+    if ($Simula) { return 0 }
+    $after = Get-OfficeC2R
+    if ($after.Versione -ne $c2r.Versione) { Write-Log "Office aggiornato: $($c2r.Versione) -> $($after.Versione)." 'OK' }
+    elseif ($code -eq 0) { Write-Log "Versione invariata ($($after.Versione)): Office e' gia' aggiornato, oppure l'aggiornamento si completera' alla chiusura delle app." 'OK' }
+    else { Stop-Script 6 "Aggiornamento non riuscito (codice $code)." }
+    return 0
+}
+
+function Invoke-ChangeChannel {
+    Write-Log '--- CAMBIO CANALE DI AGGIORNAMENTO ---' 'STEP'
+    if (-not $ChannelInput) { Stop-Script 3 "Specifica 'canaleAggiornamento' (es. Current, MonthlyEnterprise, SemiAnnual)." }
+    $c2r = Get-RequiredC2R
+    $perpetual = @($c2r.Prodotti | Where-Object { $_ -match '(2019|2021|2024)(Retail|Volume)$' })
+    if ($perpetual.Count -gt 0) {
+        Stop-Script 12 "$($perpetual -join ', '): il canale delle versioni 2019/2021/2024 e' fisso. Il cambio vale solo per Microsoft 365. Nulla e' stato modificato."
+    }
+    if ($Channel -match '^PerpetualVL') { Stop-Script 12 "Il canale $Channel e' riservato a Office Volume, non a Microsoft 365. Nulla e' stato modificato." }
+    if ($c2r.Canale -eq $Channel) { Write-Log "Office e' gia' sul canale $Channel`: nessuna azione." 'OK'; return 0 }
+    Write-UpdatePolicyWarning
+    Assert-MaintenanceReady
+    Write-Log "Canale: $($c2r.Canale) -> $Channel"
+    $enabled = if ($c2r.AggiornamentiAttivi) { 'TRUE' } else { 'FALSE' }
+    $code = Invoke-OdtChange -Description 'Cambio canale' -Body "  <Updates Enabled=`"$enabled`" Channel=`"$Channel`" />"
+    if ($code -eq 0) { $null = Invoke-C2RUpdate }
+    if ($Simula) { return 0 }
+    $after = Get-OfficeC2R
+    Write-Log "Canale impostato: $($after.Canale), versione $($after.Versione). La versione puo' cambiare al prossimo aggiornamento." 'OK'
+    return $code
+}
+
+function Invoke-ChangeVersion {
+    Write-Log '--- RITORNO A UNA VERSIONE PRECISA DI OFFICE ---' 'STEP'
+    if ($TargetVersion -notmatch '^16\.0\.\d{4,5}\.\d{4,5}$') { Stop-Script 3 "Specifica 'versioneOffice' nel formato 16.0.12345.12345 (vedi la cronologia degli aggiornamenti Microsoft)." }
+    $c2r = Get-RequiredC2R
+    if ($c2r.Versione -eq $TargetVersion -and $c2r.VersioneBloccata -eq $TargetVersion) { Write-Log "Office e' gia' bloccato alla $TargetVersion`: nessuna azione." 'OK'; return 0 }
+    Write-UpdatePolicyWarning
+    Assert-MaintenanceReady
+    if ([version]$TargetVersion -lt [version]$c2r.Versione) {
+        Write-Log "Ritorno a una versione precedente ($($c2r.Versione) -> $TargetVersion): si perdono le correzioni di sicurezza successive. Riprendi gli aggiornamenti appena possibile." 'WARN'
+    }
+    $code = Invoke-OdtChange -Description "Blocco alla versione $TargetVersion" -Body "  <Updates Enabled=`"TRUE`" TargetVersion=`"$TargetVersion`" />"
+    if ($code -eq 0) { $null = Invoke-C2RUpdate -ToVersion $TargetVersion }
+    if ($Simula) { return 0 }
+    $after = Get-OfficeC2R
+    if ($after.Versione -ne $TargetVersion) { Stop-Script 17 "Office risulta ancora alla $($after.Versione): la versione potrebbe non essere piu' disponibile sul canale $($after.Canale), oppure il cambio si completera' piu' tardi." }
+    Write-Log "Office e' ora alla versione $TargetVersion e ci restera' fino a RiprendiAggiornamenti." 'OK'
+    return $code
+}
+
+function Invoke-UpdateSwitch {
+    param([bool]$Enable)
+    Write-Log $(if ($Enable) { '--- RIPRESA AGGIORNAMENTI OFFICE ---' } else { '--- SOSPENSIONE AGGIORNAMENTI OFFICE ---' }) 'STEP'
+    $c2r = Get-RequiredC2R
+    if ($c2r.AggiornamentiAttivi -eq $Enable -and ($Enable -eq $false -or -not $c2r.VersioneBloccata)) {
+        Write-Log "Aggiornamenti gia' $(if ($Enable) { 'attivi' } else { 'sospesi' }): nessuna azione." 'OK'
+        return 0
+    }
+    Write-UpdatePolicyWarning
+    if ($Enable) { $body = '  <Updates Enabled="TRUE" TargetVersion="" />'; $what = 'Ripresa aggiornamenti' }
+    else { $body = '  <Updates Enabled="FALSE" />'; $what = 'Sospensione aggiornamenti' }
+    $code = Invoke-OdtChange -Description $what -Body $body
+    if ($Simula) { return 0 }
+    $after = Get-OfficeC2R
+    if ($after.AggiornamentiAttivi -ne $Enable) { Stop-Script 6 "$what non riuscita: l'impostazione non risulta cambiata." }
+    if (-not $Enable) { Write-Log 'Senza aggiornamenti Office resta esposto a falle di sicurezza: riprendili appena possibile.' 'WARN' }
+    Write-Log "$what completata." 'OK'
+    return $code
+}
+
+# ==========================================================================================
+# 4g. MODIFICHE MIRATE (lingue, app, singoli prodotti)
+# ==========================================================================================
+function Get-OfficeLanguage {
+    # Coppie prodotto/lingua dalle chiavi Uninstall di Click-to-Run, es. "O365BusinessRetail - it-it"
+    $root = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    $found = @()
+    foreach ($k in (Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+        if ($k.PSChildName -match '^([A-Za-z0-9]+) - ([a-z]{2,3}(-[a-z0-9]{2,4}){1,2})$') {
+            $prod = $Matches[1]; $lang = $Matches[2].ToLowerInvariant()
+            if ([string]$k.GetValue('UninstallString') -match 'OfficeClickToRun\.exe') {
+                $found += [pscustomobject]@{ Prodotto = $prod; Lingua = $lang }
+            }
+        }
+    }
+    return , $found
+}
+
+function Assert-TargetLanguage {
+    if ($TargetLanguage -notmatch '^[a-z]{2,3}(-[a-z0-9]{2,4}){1,2}$') { Stop-Script 3 "Specifica 'linguaModifica' (es. en-us, de-de). Nulla e' stato modificato." }
+}
+
+function Invoke-AddLanguage {
+    Write-Log '--- AGGIUNTA LINGUA A OFFICE ---' 'STEP'
+    Assert-TargetLanguage
+    $c2r = Get-RequiredC2R
+    $langList = Get-OfficeLanguage
+    if (@($langList | Where-Object { $_.Lingua -eq $TargetLanguage }).Count -gt 0) { Write-Log "La lingua $TargetLanguage e' gia' installata: nessuna azione." 'OK'; return 0 }
+    $ch = Get-RequiredChannel $c2r
+    Assert-MaintenanceReady
+    $edition = if ($c2r.Piattaforma -eq 'x86') { '32' } else { '64' }
+    $code = Invoke-OdtChange -Description "Aggiunta lingua $TargetLanguage" -Body @"
+  <Add OfficeClientEdition="$edition" Channel="$ch" Version="MatchInstalled">
+    <Product ID="LanguagePack">
+      <Language ID="$(ConvertTo-XmlValue $TargetLanguage)" />
+    </Product>
+  </Add>
+"@
+    if ($Simula) { return 0 }
+    $langList = Get-OfficeLanguage
+    if (@($langList | Where-Object { $_.Lingua -eq $TargetLanguage }).Count -eq 0) { Stop-Script 6 "La lingua $TargetLanguage non risulta installata: potrebbe non essere supportata da Office." }
+    Write-Log "Lingua $TargetLanguage aggiunta. Si sceglie in Word: File > Opzioni > Lingua." 'OK'
+    return $code
+}
+
+function Invoke-RemoveLanguage {
+    Write-Log '--- RIMOZIONE LINGUA DA OFFICE ---' 'STEP'
+    Assert-TargetLanguage
+    $null = Get-RequiredC2R
+    $langList = Get-OfficeLanguage
+    $targets = @($langList | Where-Object { $_.Lingua -eq $TargetLanguage })
+    if ($targets.Count -eq 0) { Write-Log "La lingua $TargetLanguage non e' installata: nessuna azione." 'OK'; return 0 }
+    foreach ($t in $targets) {
+        if ($t.Prodotto -eq 'LanguagePack') { continue }
+        $others = @($langList | Where-Object { $_.Prodotto -eq $t.Prodotto -and $_.Lingua -ne $TargetLanguage })
+        if ($others.Count -eq 0) { Stop-Script 12 "$TargetLanguage e' l'unica lingua di $($t.Prodotto): rimuoverla disinstallerebbe il prodotto. Aggiungi prima un'altra lingua. Nulla e' stato modificato." }
+    }
+    Assert-MaintenanceReady
+    $products = ($targets | ForEach-Object { "    <Product ID=`"$($_.Prodotto)`">`r`n      <Language ID=`"$TargetLanguage`" />`r`n    </Product>" }) -join "`r`n"
+    $code = Invoke-OdtChange -Description "Rimozione lingua $TargetLanguage" -Body "  <Remove All=`"FALSE`">`r`n$products`r`n  </Remove>"
+    if ($Simula) { return 0 }
+    $langList = Get-OfficeLanguage
+    if (@($langList | Where-Object { $_.Lingua -eq $TargetLanguage }).Count -gt 0) { Stop-Script 6 "La lingua $TargetLanguage risulta ancora installata." }
+    Write-Log "Lingua $TargetLanguage rimossa." 'OK'
+    return $code
+}
+
+function Invoke-ChangeApps {
+    # Reinvia a ODT lo stesso prodotto con il nuovo elenco di app escluse: le altre vengono aggiunte, quelle escluse rimosse.
+    Write-Log '--- MODIFICA DELLE APP INSTALLATE ---' 'STEP'
+    $c2r = Get-RequiredC2R
+    $suites = @((Get-LicensedProduct $c2r) | ForEach-Object { $_ } | Where-Object { $_ -notmatch '^(Visio|Project)' })
+    if ($ProductExplicit) { $suites = @($suites | Where-Object { $_ -ieq $Product }) }
+    if ($suites.Count -ne 1) { Stop-Script 3 "Indica in 'prodottoOffice' quale prodotto modificare tra quelli installati: $($c2r.Prodotti -join ', '). Nulla e' stato modificato." }
+    $suite = $suites[0]
+    $langList = Get-OfficeLanguage
+    $langs = @($langList | Where-Object { $_.Prodotto -eq $suite } | ForEach-Object { $_.Lingua } | Select-Object -Unique)
+    if ($langs.Count -eq 0) { Stop-Script 6 "Lingue di $suite non leggibili. Nulla e' stato modificato." }
+    $before = @($c2r.AppEscluse | Where-Object { $_.Prodotto -eq $suite } | ForEach-Object { $_.App })
+    $same = (@($before | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object) -join ',') -eq (@($ExcludeApps | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object) -join ',')
+    if ($same) { Write-Log "Le app escluse di $suite sono gia' quelle richieste: nessuna azione." 'OK'; return 0 }
+    Write-Log "$suite, app escluse: $(if ($before.Count) { $before -join ', ' } else { '(nessuna)' }) -> $(if ($ExcludeApps.Count) { $ExcludeApps -join ', ' } else { '(nessuna)' })"
+    $ch = Get-RequiredChannel $c2r
+    Assert-MaintenanceReady
+    $edition = if ($c2r.Piattaforma -eq 'x86') { '32' } else { '64' }
+    # Per la documentazione ODT il nuovo elenco sostituisce il precedente solo se si indicano tutte le lingue installate
+    $inner = @($langs | ForEach-Object { "      <Language ID=`"$_`" />" }) + @($ExcludeApps | ForEach-Object { "      <ExcludeApp ID=`"$_`" />" })
+    $code = Invoke-OdtChange -Description 'Modifica delle app' -Body @"
+  <Add OfficeClientEdition="$edition" Channel="$ch" Version="MatchInstalled">
+    <Product ID="$suite">
+$($inner -join "`r`n")
+    </Product>
+  </Add>
+"@
+    if ($Simula) { return 0 }
+    Write-Log "App di $suite aggiornate." 'OK'
+    return $code
+}
+
+function Invoke-RemoveProduct {
+    Write-Log '--- RIMOZIONE DI UN SINGOLO PRODOTTO ---' 'STEP'
+    if (-not $ProductExplicit) { Stop-Script 3 "Specifica in 'prodottoOffice' il prodotto da rimuovere (es. VisioPro2021Volume). Nulla e' stato modificato." }
+    $c2r = Get-RequiredC2R
+    $target = $c2r.Prodotti | Where-Object { $_ -ieq $Product } | Select-Object -First 1
+    if (-not $target) { Stop-Script 10 "$Product non e' installato. Prodotti presenti: $($c2r.Prodotti -join ', '). Nulla e' stato modificato." }
+    $licensed = Get-LicensedProduct $c2r
+    if (@($licensed | Where-Object { $_ -ine $target }).Count -eq 0) { Stop-Script 12 "$target e' l'unico prodotto Office: per toglierlo usa Disinstalla. Nulla e' stato modificato." }
+    Assert-MaintenanceReady
+    if (-not $Simula) { Save-LicenseSnapshot -Reason 'PrimaRimozioneProdotto' }
+    $code = Invoke-OdtChange -Description "Rimozione di $target" -Body "  <Remove All=`"FALSE`">`r`n    <Product ID=`"$target`" />`r`n  </Remove>"
+    if ($Simula) { return 0 }
+    $after = Get-OfficeC2R
+    if ($after -and ($after.Prodotti -contains $target)) { Stop-Script 6 "$target risulta ancora installato." }
+    Write-Log "$target rimosso. Restano: $(if ($after) { $after.Prodotti -join ', ' }). La sua eventuale chiave si toglie con RimuoviChiave." 'OK'
+    return $code
+}
+
+# ==========================================================================================
 # 5. MAIN
 # ==========================================================================================
 try {
@@ -1339,6 +2120,8 @@ try {
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         Stop-Script 2 'Lo script richiede privilegi di amministratore o SYSTEM (in NinjaOne: Run As = System).'
     }
+
+    Protect-BaseDir
 
     # --- Esecuzione singola ---
     $script:Mutex = New-Object System.Threading.Mutex($false, 'Global\OfficeManagerNinjaOne')
@@ -1365,6 +2148,12 @@ try {
         if ($c2rArch -and $c2rArch.Piattaforma -eq 'x86') { $Arch = '32' } else { $Arch = '64' }
     }
     $ExcludeRaw     = Resolve-Setting $AppEscluse          'appEscluse'          'OneDrive,Lync'
+    if ($ExcludeRaw -ieq 'Nessuna') { $ExcludeRaw = '' }
+    $RepairType     = Resolve-Setting $TipoRiparazione     'tipoRiparazione'     'Rapida'
+    $TargetVersion  = Resolve-Setting $VersioneOffice      'versioneOffice'      ''
+    $TargetLanguage = (Resolve-Setting $LinguaModifica     'linguaModifica'      '').ToLowerInvariant()
+    $CleanVersion   = Resolve-Setting $VersionePulizia     'versionePulizia'     ''
+    $ProductExplicit = ($Product -ine 'Rileva')
     $ProductKey     = Resolve-Setting $ChiaveProdotto      'chiaveProdotto'      $null
     $CustomField    = Resolve-Setting $CampoPersonalizzato 'campoPersonalizzato' $null
     $OdtUrlCustom   = Resolve-Setting $UrlOdt              'urlOdt'              $null
@@ -1373,7 +2162,10 @@ try {
     $Simula         = Resolve-Flag $Simulazione.IsPresent     'simulazione'
 
     # --- Validazione ---
-    $validActions = @('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra')
+    $validActions = @('Audit', 'RimuoviChiave', 'Disinstalla', 'Installa', 'Migra',
+                 'Ripara', 'Diagnostica', 'AttivaChiave', 'AzzeraAttivazione', 'Aggiorna', 'CambiaCanale', 'CambiaVersione',
+                 'SospendiAggiornamenti', 'RiprendiAggiornamenti', 'AggiungiLingua', 'RimuoviLingua', 'ModificaApp',
+                 'RimuoviProdotto', 'PulisciResidui')
     # Sinonimi con i nomi dei vecchi script separati
     $aliases = @{ 'Recupera' = 'Audit'; 'RecuperaLicenza' = 'Audit'; 'Disattiva' = 'RimuoviChiave'; 'DisattivaLicenza' = 'RimuoviChiave' }
     foreach ($k in $aliases.Keys) { if ($Action -ieq $k) { $Action = $aliases[$k] } }
@@ -1390,7 +2182,7 @@ try {
             }
             $Product = $detected
         }
-        else { $Product = 'HomeBusiness2024Retail' }   # non usato da Audit/RimuoviChiave/Disinstalla
+        else { $Product = 'HomeBusiness2024Retail' }   # non usato dalle altre azioni (vedi $ProductExplicit)
     }
     if ($Product -notmatch '^[A-Za-z0-9]+(Retail|Volume)$') {
         Stop-Script 3 "Product ID '$Product' non valido (es. HomeBusiness2019Retail, ProPlus2021Volume, HomeBusiness2024Retail, O365BusinessRetail)."
@@ -1412,6 +2204,9 @@ try {
     if ($Language -notmatch '^(MatchOS|MatchInstalled|MatchPreviousMSI|[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,4}){1,2})$') {
         Stop-Script 3 "Lingua '$Language' non valida (es. it-it, en-us, MatchOS)."
     }
+    $repairMatch = @('Rapida', 'Completa') | Where-Object { $_ -ieq $RepairType } | Select-Object -First 1
+    if (-not $repairMatch) { Stop-Script 3 "tipoRiparazione '$RepairType' non valido (Rapida o Completa)." }
+    $RepairType = $repairMatch
     if ($Arch -notin @('64', '32')) { Stop-Script 3 "Architettura '$Arch' non valida (64 o 32)." }
 
     $ExcludeApps = @()
@@ -1444,6 +2239,20 @@ try {
         'Disinstalla'   { $exitCode = Invoke-Uninstall }
         'Installa'      { $exitCode = Invoke-Install }
         'Migra'         { $exitCode = Invoke-Migrate }
+        'Ripara'                { $exitCode = Invoke-Repair }
+        'Diagnostica'           { Invoke-Diagnosis }
+        'AttivaChiave'          { Invoke-ActivateKey }
+        'AzzeraAttivazione'     { Invoke-ResetActivation }
+        'Aggiorna'              { $exitCode = Invoke-Update }
+        'CambiaCanale'          { $exitCode = Invoke-ChangeChannel }
+        'CambiaVersione'        { $exitCode = Invoke-ChangeVersion }
+        'SospendiAggiornamenti' { $exitCode = Invoke-UpdateSwitch -Enable $false }
+        'RiprendiAggiornamenti' { $exitCode = Invoke-UpdateSwitch -Enable $true }
+        'AggiungiLingua'        { $exitCode = Invoke-AddLanguage }
+        'RimuoviLingua'         { $exitCode = Invoke-RemoveLanguage }
+        'ModificaApp'           { $exitCode = Invoke-ChangeApps }
+        'RimuoviProdotto'       { $exitCode = Invoke-RemoveProduct }
+        'PulisciResidui'        { $exitCode = Invoke-DeepClean }
     }
 
     if ($exitCode -eq 3010) { Stop-Script 3010 'Operazione completata: e'' necessario un riavvio (lo script non riavvia mai il PC).' }

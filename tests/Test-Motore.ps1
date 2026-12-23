@@ -1,0 +1,87 @@
+<#
+.SYNOPSIS
+    Prove del motore Office-Manager.ps1 su un PC Windows SENZA Office: sintassi, codici di uscita, simulazioni.
+    Non modifica nulla. Va eseguito come amministratore con Windows PowerShell 5.1.
+#>
+$ErrorActionPreference = 'Stop'
+$engine = Join-Path (Split-Path $PSScriptRoot) 'Office-Manager.ps1'
+$script:failed = 0
+
+function Assert-That {
+    param([bool]$Condition, [string]$Name)
+    if ($Condition) { Write-Output "[ok]     $Name" } else { Write-Output "[FALLITO] $Name"; $script:failed++ }
+}
+
+function Invoke-Engine {
+    param([hashtable]$Settings, [hashtable]$Environment = @{})
+    $list = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $engine)
+    foreach ($k in $Settings.Keys) { if ($Settings[$k] -is [bool]) { $list += "-$k" } else { $list += "-$k"; $list += $Settings[$k] } }
+    foreach ($k in $Environment.Keys) { [Environment]::SetEnvironmentVariable($k, $Environment[$k]) }
+    $ErrorActionPreference = 'Continue'
+    $out = & powershell.exe @list 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    foreach ($k in $Environment.Keys) { [Environment]::SetEnvironmentVariable($k, $null) }
+    return [pscustomobject]@{ Codice = $code; Testo = $out }
+}
+
+# --- Sintassi di tutti gli script ---
+foreach ($f in Get-ChildItem (Split-Path $PSScriptRoot) -Recurse -Filter '*.ps1') {
+    $tokens = $null; $errors = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+    Assert-That ($errors.Count -eq 0) "Sintassi: $($f.Name)"
+    foreach ($e in $errors) { Write-Output "    riga $($e.Extent.StartLineNumber): $($e.Message)" }
+}
+
+# --- Azioni e codici attesi (nessun Office presente) ---
+$cases = @(
+    @{ N = 'Audit';                              S = @{ Azione = 'Audit' };                 C = 0 }
+    @{ N = 'Diagnostica';                        S = @{ Azione = 'Diagnostica' };           C = 0 }
+    @{ N = 'Azione inesistente via ambiente';    S = @{};  E = @{ azione = 'Pippo' };       C = 3 }
+    @{ N = 'Installa Microsoft 365 simulato';    S = @{ Azione = 'Installa'; ProdottoOffice = 'O365BusinessRetail'; Simulazione = $true }; C = 0 }
+    @{ N = 'Installa Volume 2024 simulato';      S = @{ Azione = 'Installa'; ProdottoOffice = 'ProPlus2024Volume'; Simulazione = $true };  C = 0; T = 'PerpetualVL2024' }
+    @{ N = 'Migra simulato';                     S = @{ Azione = 'Migra'; ProdottoOffice = 'HomeBusiness2024Retail'; Simulazione = $true }; C = 0 }
+    @{ N = 'Installa con Rileva senza licenze';  S = @{ Azione = 'Installa' };              C = 3 }
+    @{ N = 'Disinstalla senza Office';           S = @{ Azione = 'Disinstalla' };           C = 0 }
+    @{ N = 'RimuoviChiave senza Office';         S = @{ Azione = 'RimuoviChiave'; UltimeCinqueCifre = 'ABCDE' }; C = 0 }
+    @{ N = 'Ripara senza Office';                S = @{ Azione = 'Ripara' };                C = 15 }
+    @{ N = 'Tipo riparazione errato';            S = @{ Azione = 'Ripara'; TipoRiparazione = 'Magica' }; C = 3 }
+    @{ N = 'AttivaChiave senza chiave';          S = @{ Azione = 'AttivaChiave' };          C = 3 }
+    @{ N = 'AttivaChiave senza Office';          S = @{ Azione = 'AttivaChiave'; ChiaveProdotto = 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE' }; C = 15 }
+    @{ N = 'AzzeraAttivazione senza Office';     S = @{ Azione = 'AzzeraAttivazione' };     C = 15 }
+    @{ N = 'Aggiorna senza Office';              S = @{ Azione = 'Aggiorna' };              C = 15 }
+    @{ N = 'CambiaCanale senza canale';          S = @{ Azione = 'CambiaCanale' };          C = 3 }
+    @{ N = 'CambiaVersione formato errato';      S = @{ Azione = 'CambiaVersione'; VersioneOffice = '2024' }; C = 3 }
+    @{ N = 'SospendiAggiornamenti senza Office'; S = @{ Azione = 'SospendiAggiornamenti' }; C = 15 }
+    @{ N = 'RiprendiAggiornamenti senza Office'; S = @{ Azione = 'RiprendiAggiornamenti' }; C = 15 }
+    @{ N = 'AggiungiLingua senza lingua';        S = @{ Azione = 'AggiungiLingua' };        C = 3 }
+    @{ N = 'RimuoviLingua senza Office';         S = @{ Azione = 'RimuoviLingua'; LinguaModifica = 'en-us' }; C = 15 }
+    @{ N = 'ModificaApp senza Office';           S = @{ Azione = 'ModificaApp' };           C = 15 }
+    @{ N = 'RimuoviProdotto senza prodotto';     S = @{ Azione = 'RimuoviProdotto' };       C = 3 }
+    @{ N = 'PulisciResidui senza versione';      S = @{ Azione = 'PulisciResidui' };        C = 3 }
+    @{ N = 'PulisciResidui simulato';            S = @{ Azione = 'PulisciResidui'; VersionePulizia = 'Tutte'; Simulazione = $true }; C = 0; T = 'OfficeScrubScenario' }
+    @{ N = 'Variabili NinjaOne';                 S = @{};  E = @{ azione = 'Installa'; prodottoOffice = 'HomeBusiness2024Retail'; appEscluse = 'Nessuna'; simulazione = 'true' }; C = 0; T = 'HomeBusiness2024Retail' }
+)
+foreach ($c in $cases) {
+    $environment = if ($c.ContainsKey('E')) { $c.E } else { @{} }
+    $r = Invoke-Engine -Settings $c.S -Environment $environment
+    $ok = ($r.Codice -eq $c.C) -and (-not $c.ContainsKey('T') -or $r.Testo.Contains($c.T)) -and ($r.Testo -notmatch 'Errore non gestito')
+    Assert-That $ok "$($c.N) (codice $($r.Codice), atteso $($c.C))"
+    if (-not $ok) { Write-Output $r.Testo }
+}
+
+# --- La chiave completa non deve mai finire nell'output ---
+$r = Invoke-Engine -Settings @{ Azione = 'Installa'; ProdottoOffice = 'ProPlus2024Volume'; ChiaveProdotto = 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE'; Simulazione = $true }
+Assert-That ($r.Testo -notmatch 'AAAAA-BBBBB' -and $r.Testo -match 'XXXXX-EEEEE') 'Chiave mascherata nei log'
+
+# --- Stato per l'interfaccia grafica e permessi della cartella dati ---
+$base = Join-Path $env:ProgramData 'OfficeManager'
+$state = Get-Content (Join-Path $base 'stato.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+Assert-That ([bool]$state.Hardware.Hostname) 'stato.json leggibile'
+$usersWrite = @((Get-Acl $base).Access | Where-Object {
+        $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-545' -and
+        ($_.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::WriteData) })
+Assert-That ($usersWrite.Count -eq 0) 'Cartella dati non scrivibile dagli utenti'
+
+if ($script:failed -gt 0) { Write-Output "$($script:failed) prove fallite."; exit 1 }
+Write-Output 'Tutte le prove superate.'
+exit 0
