@@ -103,7 +103,7 @@
       13    PC alimentato a batteria
       14    Aggiornamento o riparazione di Office gia' in corso
       15    Office non installato: azione non applicabile
-      16    Strumento Microsoft Get Help non scaricabile o non firmato
+      16    Strumento Microsoft Get Help non scaricabile, non firmato o incapace di eseguire la richiesta
       17    Operazione avviata ma non confermata entro il tempo previsto
       18    Chiave non accettata o attivazione non riuscita
       3010  Completato, riavvio necessario per finalizzare
@@ -1988,7 +1988,11 @@ function Invoke-ChangeVersion {
     if ($code -eq 0) { $null = Invoke-C2RUpdate -ToVersion $TargetVersion }
     if ($Simula) { return 0 }
     $after = Get-OfficeC2R
-    if ($after.Versione -ne $TargetVersion) { Stop-Script 17 "Office risulta ancora alla $($after.Versione): la versione potrebbe non essere piu' disponibile sul canale $($after.Canale), oppure il cambio si completera' piu' tardi." }
+    if ($after.Versione -ne $TargetVersion) {
+        # Un blocco su una versione non disponibile fermerebbe anche gli aggiornamenti di sicurezza: si rimette com'era
+        $null = Invoke-OdtChange -Description 'Ripristino del blocco precedente' -Body "  <Updates Enabled=`"$(if ($c2r.AggiornamentiAttivi) { 'TRUE' } else { 'FALSE' })`" TargetVersion=`"$($c2r.VersioneBloccata)`" />"
+        Stop-Script 3 "Office e' rimasto alla $($after.Versione): la $TargetVersion non e' disponibile sul canale $($after.Canale). Cerca una build di quel canale nella cronologia degli aggiornamenti Microsoft. Le impostazioni di aggiornamento sono state rimesse com'erano."
+    }
     Write-Log "Office e' ora alla versione $TargetVersion e ci restera' fino a RiprendiAggiornamenti." 'OK'
     return $code
 }
